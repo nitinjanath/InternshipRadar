@@ -40,3 +40,5 @@ button:disabled { opacity: 0.5; cursor: default; }
 .tabs button.active { background: #1f2328; color: #ffffff; border-color: #1f2328; }
 
 .pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1rem 0; }
+.toggle { display: block; margin: 0.5rem 0; }
+.tag { margin-left: 0.5rem; padding: 0 0.4rem; border-radius: 4px; background: #ddf4ff; color: #0969da; font-size: 0.8rem; }

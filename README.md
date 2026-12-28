@@ -4,9 +4,9 @@ Collects new internship postings from public sources, ranks them against your re
 emails you about strong matches, and tracks your applications. Built one slice at a time; see
 [docs/decisions.md](docs/decisions.md) for why things are the way they are.
 
-**Status:** Slice 1. Fetches every company board in `config/companies.yml` from Greenhouse every 30 minutes,
-stores postings without duplicates, logs every fetch, and lists postings newest first. Internship
-filtering and ranking come next.
+**Status:** Slice 2. Fetches every company board in `config/companies.yml` from Greenhouse every 30 minutes,
+stores postings without duplicates, recognises internships, hides postings that have closed, and shows a job
+listed on several sources only once. Accounts and ranking come next.
 
 ## Run it with Docker
 

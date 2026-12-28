@@ -74,3 +74,33 @@ backoff and staleness tests check "15 minutes later" without waiting.
 
 **The database runs on port 5433 on the host.** Port 5432 is often taken by a PostgreSQL installed directly on
 the machine; 5433 avoids that clash. Inside Docker it is still the standard 5432.
+
+## Slice 2: duplicates, closed postings, internship classifier
+
+**The internship classifier is a few readable rules, not machine learning.** A title with intern,
+internship or co-op is an internship unless it matches a known look-alike ("Intern Program Manager",
+"Co-op Marketing"). A title that only hints at students ("Student Researcher", "Summer 2027") also needs the
+description to say intern/internship. Word boundaries keep "Internal", "International" and "Internet" out.
+On the 4,614 real postings it found 132 internships; every title it accepted or rejected that contains
+intern/co-op/student/summer was checked by hand.
+
+**A description mentioning interns isn't enough on its own.** Plenty of full-time descriptions say "you'll
+mentor interns" or mention an intern program, so the description is only used to confirm a student-sounding title.
+
+**Duplicates are matched on company + title + city, and only across different sources.** The key normalizes
+case, punctuation and company suffixes, and keeps only the first place in the location ("San Francisco, CA" →
+"san francisco"). Real boards list the same title in the same city several times (Robinhood has four
+"Software Engineer, Menlo Park"), usually for different teams, so two postings on one source are never merged.
+The source that listed a job first is its primary source; the same job on other sources is hidden.
+
+**Hiding happens in a database view, `visible_postings`.** The rows stay in `postings` untouched; the view
+decides what users see (open, not a cross-source duplicate). Later features (scoring, alerts) read the same
+view, so they can't disagree about what counts as a visible posting.
+
+**Closed detection counts misses per source, only on successful fetches.** After a successful fetch,
+every posting from that source that wasn't listed gets `missed_fetches + 1`, and reaching 3 sets `closed_at`.
+Seeing it again resets both. A failed fetch never reaches this code, so an outage can't close postings.
+
+**Rules are re-applied to all stored postings at startup** (`PostingRecomputer`). Improving the classifier or
+dedupe key then fixes old postings too, not just new ones. It takes about a second for 5,000 postings and only
+writes rows that changed.

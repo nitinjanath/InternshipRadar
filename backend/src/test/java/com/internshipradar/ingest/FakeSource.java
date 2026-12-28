@@ -23,6 +23,12 @@ public class FakeSource implements PostingSource {
 
     public void setPostings(List<RawPosting> postings) {
         this.postings = postings;
+        this.failure = null;
+    }
+
+    /** Make the next fetches fail until setPostings is called again. */
+    public void failWith(String message) {
+        this.failure = new SourceException(message, null);
     }
 
     @Override
@@ -40,7 +46,11 @@ public class FakeSource implements PostingSource {
     }
 
     public static RawPosting posting(String externalId, String company, String title) {
-        return new RawPosting(externalId, company, title, "New York, NY", "Description of " + title,
+        return posting(externalId, company, title, "New York, NY");
+    }
+
+    public static RawPosting posting(String externalId, String company, String title, String location) {
+        return new RawPosting(externalId, company, title, location, "Description of " + title,
                 "https://example.com/jobs/" + externalId, null);
     }
 }

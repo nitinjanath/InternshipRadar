@@ -7,6 +7,7 @@ export interface PostingSummary {
   location: string | null
   url: string | null
   source: string
+  internship: boolean
   postedAt: string | null
   firstSeenAt: string
 }
@@ -18,13 +19,22 @@ export interface PostingPage {
   total: number
 }
 
-export function postingsUrl(page: number, size: number): string {
-  const params = new URLSearchParams({ page: String(page), size: String(size) })
+export function postingsUrl(page: number, size: number, internshipsOnly = true): string {
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+    internshipsOnly: String(internshipsOnly),
+  })
   return `/api/postings?${params}`
 }
 
-export async function fetchPostings(page: number, size: number, fetchFn: typeof fetch = fetch): Promise<PostingPage> {
-  const response = await fetchFn(postingsUrl(page, size))
+export async function fetchPostings(
+  page: number,
+  size: number,
+  internshipsOnly = true,
+  fetchFn: typeof fetch = fetch,
+): Promise<PostingPage> {
+  const response = await fetchFn(postingsUrl(page, size, internshipsOnly))
   if (!response.ok) {
     throw new Error(`Loading postings failed with HTTP ${response.status}`)
   }

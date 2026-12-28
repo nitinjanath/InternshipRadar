@@ -3,7 +3,8 @@ import { fetchPostings, pageCount, postingsUrl, timeAgo, type PostingPage } from
 
 describe('postingsUrl', () => {
   it('builds the query string', () => {
-    expect(postingsUrl(2, 50)).toBe('/api/postings?page=2&size=50')
+    expect(postingsUrl(2, 50)).toBe('/api/postings?page=2&size=50&internshipsOnly=true')
+    expect(postingsUrl(0, 50, false)).toBe('/api/postings?page=0&size=50&internshipsOnly=false')
   })
 })
 
@@ -32,6 +33,6 @@ describe('timeAgo', () => {
 describe('fetchPostings', () => {
   it('throws on an HTTP error', async () => {
     const fakeFetch = async () => new Response('', { status: 503 })
-    await expect(fetchPostings(0, 50, fakeFetch as typeof fetch)).rejects.toThrow('HTTP 503')
+    await expect(fetchPostings(0, 50, true, fakeFetch as typeof fetch)).rejects.toThrow('HTTP 503')
   })
 })

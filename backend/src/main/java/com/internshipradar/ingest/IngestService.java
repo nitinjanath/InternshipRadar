@@ -56,8 +56,8 @@ public class IngestService {
             Instant end = clock.instant();
             sources.recordSuccess(id, end);
             fetchLog.succeed(logId, end, counts);
-            log.info("Fetched {}: {} postings ({} new, {} updated)", id, counts.fetched(), counts.inserted(),
-                    counts.updated());
+            log.info("Fetched {}: {} postings ({} new, {} updated, {} closed)", id, counts.fetched(),
+                    counts.inserted(), counts.updated(), counts.closed());
             return Outcome.SUCCESS;
         } catch (SourceException | RuntimeException e) {
             // Any failure, expected or not, is recorded against this source only.
