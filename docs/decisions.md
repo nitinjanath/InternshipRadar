@@ -104,3 +104,58 @@ Seeing it again resets both. A failed fetch never reaches this code, so an outag
 **Rules are re-applied to all stored postings at startup** (`PostingRecomputer`). Improving the classifier or
 dedupe key then fixes old postings too, not just new ones. It takes about a second for 5,000 postings and only
 writes rows that changed.
+
+## Slice 3: accounts, profile, scoring
+
+**Sessions are random tokens in an HttpOnly, SameSite=Strict cookie; the database stores only their SHA-256
+hash.** No new dependency (no JWT library), logins survive restarts, logging out really ends the session, and
+JavaScript can't read the cookie. SameSite=Strict means other sites can't make the browser send it, which is
+why CSRF tokens are switched off. Passwords are hashed with bcrypt; login runs bcrypt even for unknown emails,
+so response time doesn't reveal who has an account.
+
+**Spring Boot's demo user is switched off.** By default Spring Security creates a user and prints its password
+to the log, which breaks R20 and isn't needed since accounts live in our own table.
+
+**Invalid input is answered without echoing or logging values.** Spring's default error handling logs a
+warning that contains the rejected value, which for `/api/profile` could be a whole resume. `ApiExceptionHandler`
+returns only field names and rules. `LogPrivacyTest` captures all output during register, login, a profile save,
+an invalid save and broken JSON, checks that capture really sees app logs, and asserts that no resume text,
+password or session token appears.
+
+**Hard filters run before any scorer and are shared by all scorers** (`HardFilters`): excluded keywords
+(title, company or description), preferred locations, degree level from the title (PhD, Master's/MBA), and
+graduation years when the posting states them ("Grad Year: Spring 2028", "graduating between ... 2027 and ...
+2028"). A posting that doesn't say something (no location, no years) is never excluded for it. The profile has
+a `degree` field beyond the spec's list, because about a fifth of real internship titles are PhD- or
+Master's-only.
+
+**keyword-v1 measures skill coverage, not skill count, and gives neutral points for "no preference".**
+The first version added fixed points per skill and gave zero for unset preferences; on real data the best match
+scored 43, so a 70 alert threshold would never fire. Now four matched skills (a title match counts double) earn
+the full 50, and an empty preference earns middle points so it neither helps nor hurts. See the class comment
+for the full table.
+
+**Skills come from the profile list plus technical terms found in the resume**, using a fixed vocabulary
+(`SkillVocabulary`). Terms that are ordinary English in lower case must match exactly as written: all-caps
+terms (REST vs "the rest of the team", SQL, AWS), very short terms (Go), and a few product names (Excel vs
+"you will excel"). Generic words like Security, Networking and Spring were removed after they matched benefits
+text and "Spring 2027" in real postings.
+
+**All of a profile's terms are found in one scan of each description.** Checking ~20 terms one by one
+against ~5,000 descriptions made saving a profile take 9.3 s; one combined, cached pattern per term list brought
+it to about 3.4 s. Most of what's left is scoring all 4,614 open jobs, not only the 132 internships, so that
+"Include non-internships" still shows scores. If that becomes too slow, scoring internships only is the fix.
+
+**Every match is stored per scorer version, and results are replaced in one transaction.** `matches` holds one
+row per user, posting and scorer version, so keyword-v1 and a later embedding-v2 can be compared (R16).
+Re-scoring deletes and re-inserts a user's rows inside a transaction, so the list never shows a half-done state.
+Scores are recomputed when a profile is saved and after every fetch run.
+
+**The R11 filters (company, location, source, minimum score, sort, new since last visit) arrived with the
+ranked list**, because the list endpoint was rewritten for scores anyway. "Last visit" is remembered by the
+browser (localStorage) and sent as `newSince`; the server just filters on `first_seen_at`.
+
+**Known limitation, to be measured in Slice 6:** skills can outweigh role fit. On real data an "Internal Audit
+Intern" whose description mentions Python and SQL outranks a "Software Engineer Intern" whose description
+names none of the user's skills. Include keywords such as "software engineer" are the current lever; the
+labeled evaluation will show whether the weights should change.

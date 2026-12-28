@@ -31,3 +31,8 @@ radar:
     backoff-max: PT12H
   # A source is reported stale when it hasn't succeeded for this long (R17).
   stale-after: ${STALE_AFTER:PT2H}
+  # Set to true when the app is served over HTTPS, so the session cookie is never sent unencrypted.
+  cookie-secure: ${COOKIE_SECURE:false}
+  scoring:
+    # Which scorer's results the posting list shows (R16 compares versions).
+    active-version: ${SCORER_VERSION:keyword-v1}

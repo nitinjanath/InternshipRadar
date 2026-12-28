@@ -1,4 +1,5 @@
 // Types and helpers for GET /api/postings. Kept free of React so they are easy to unit test.
+import { api } from '../api'
 
 export interface PostingSummary {
   id: number
@@ -6,10 +7,13 @@ export interface PostingSummary {
   title: string
   location: string | null
   url: string | null
+  sourceId: string
   source: string
   internship: boolean
   postedAt: string | null
   firstSeenAt: string
+  score: number
+  reasons: string[]
 }
 
 export interface PostingPage {
@@ -17,32 +21,54 @@ export interface PostingPage {
   page: number
   size: number
   total: number
+  hasProfile: boolean
 }
 
-export function postingsUrl(page: number, size: number, internshipsOnly = true): string {
-  const params = new URLSearchParams({
-    page: String(page),
-    size: String(size),
-    internshipsOnly: String(internshipsOnly),
-  })
+export interface Filters {
+  internshipsOnly: boolean
+  minScore: number
+  company: string
+  location: string
+  source: string
+  newSince: string | null
+  sort: 'score' | 'newest'
+}
+
+export const defaultFilters: Filters = {
+  internshipsOnly: true,
+  minScore: 0,
+  company: '',
+  location: '',
+  source: '',
+  newSince: null,
+  sort: 'score',
+}
+
+/** Only parameters that differ from the defaults go in the URL, to keep it readable. */
+export function postingsUrl(page: number, size: number, filters: Filters = defaultFilters): string {
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (!filters.internshipsOnly) params.set('internshipsOnly', 'false')
+  if (filters.minScore > 0) params.set('minScore', String(filters.minScore))
+  if (filters.company.trim()) params.set('company', filters.company.trim())
+  if (filters.location.trim()) params.set('location', filters.location.trim())
+  if (filters.source) params.set('source', filters.source)
+  if (filters.newSince) params.set('newSince', filters.newSince)
+  if (filters.sort !== 'score') params.set('sort', filters.sort)
   return `/api/postings?${params}`
 }
 
-export async function fetchPostings(
-  page: number,
-  size: number,
-  internshipsOnly = true,
-  fetchFn: typeof fetch = fetch,
-): Promise<PostingPage> {
-  const response = await fetchFn(postingsUrl(page, size, internshipsOnly))
-  if (!response.ok) {
-    throw new Error(`Loading postings failed with HTTP ${response.status}`)
-  }
-  return (await response.json()) as PostingPage
-}
+export const fetchPostings = (page: number, size: number, filters: Filters, fetchFn: typeof fetch = fetch) =>
+  api<PostingPage>(postingsUrl(page, size, filters), {}, fetchFn)
 
 export function pageCount(page: PostingPage): number {
   return Math.max(1, Math.ceil(page.total / page.size))
+}
+
+/** CSS class for a score badge: strong (70+), medium (40–69) or weak. */
+export function scoreClass(score: number): string {
+  if (score >= 70) return 'score strong'
+  if (score >= 40) return 'score medium'
+  return 'score weak'
 }
 
 /** "just now", "5 min ago", "3 h ago", "2 days ago", or a date for anything older than 30 days. */

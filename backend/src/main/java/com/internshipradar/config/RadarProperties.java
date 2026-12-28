@@ -13,7 +13,12 @@ public record RadarProperties(
         String companiesFile,
         String userAgent,
         Fetch fetch,
-        Duration staleAfter) {
+        Duration staleAfter,
+        boolean cookieSecure,
+        Scoring scoring) {
+
+    public record Scoring(String activeVersion) {
+    }
 
     public record Fetch(
             boolean schedulerEnabled,

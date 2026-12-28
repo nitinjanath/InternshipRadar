@@ -4,9 +4,9 @@ Collects new internship postings from public sources, ranks them against your re
 emails you about strong matches, and tracks your applications. Built one slice at a time; see
 [docs/decisions.md](docs/decisions.md) for why things are the way they are.
 
-**Status:** Slice 2. Fetches every company board in `config/companies.yml` from Greenhouse every 30 minutes,
-stores postings without duplicates, recognises internships, hides postings that have closed, and shows a job
-listed on several sources only once. Accounts and ranking come next.
+**Status:** Slice 3. Fetches every company board in `config/companies.yml` from Greenhouse every 30 minutes,
+recognises internships, hides closed postings and cross-source duplicates, and ranks what's left for each
+user against their resume and preferences, with the reasons for each score. Application tracking is next.
 
 ## Run it with Docker
 
@@ -24,6 +24,13 @@ No `.env` file is needed for local use. To change settings, copy `.env.example` 
 
 The first fetch starts about 10 seconds after the app starts and takes about a minute
 (one request per board, spaced out to be polite).
+
+## First use
+
+Open http://localhost:8080, create an account, then fill in **Profile**: paste your resume text, list skills,
+preferred locations (for example `US, Remote`), graduation year and degree, and keywords for the kind of role
+you want (for example `software engineer, backend`). Saving re-ranks your list immediately. Your profile is
+only visible to your account and is never written to the logs.
 
 ## Choose which companies to watch
 

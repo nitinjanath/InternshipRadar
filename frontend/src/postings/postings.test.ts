@@ -1,20 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { fetchPostings, pageCount, postingsUrl, timeAgo, type PostingPage } from './postings'
+import { defaultFilters, fetchPostings, pageCount, postingsUrl, scoreClass, timeAgo, type PostingPage } from './postings'
 
 describe('postingsUrl', () => {
-  it('builds the query string', () => {
-    expect(postingsUrl(2, 50)).toBe('/api/postings?page=2&size=50&internshipsOnly=true')
-    expect(postingsUrl(0, 50, false)).toBe('/api/postings?page=0&size=50&internshipsOnly=false')
+  it('leaves default filters out of the URL', () => {
+    expect(postingsUrl(2, 50)).toBe('/api/postings?page=2&size=50')
+  })
+
+  it('includes filters that are set', () => {
+    const url = postingsUrl(0, 50, {
+      ...defaultFilters,
+      internshipsOnly: false,
+      minScore: 40,
+      company: ' Acme ',
+      location: 'New York',
+      source: 'greenhouse:acme',
+      newSince: '2027-01-15T12:00:00.000Z',
+      sort: 'newest',
+    })
+    expect(url).toBe(
+      '/api/postings?page=0&size=50&internshipsOnly=false&minScore=40&company=Acme&location=New+York' +
+        '&source=greenhouse%3Aacme&newSince=2027-01-15T12%3A00%3A00.000Z&sort=newest',
+    )
   })
 })
 
 describe('pageCount', () => {
-  const page = (total: number): PostingPage => ({ items: [], page: 0, size: 50, total })
+  const page = (total: number): PostingPage => ({ items: [], page: 0, size: 50, total, hasProfile: true })
 
   it('rounds up and never returns zero', () => {
     expect(pageCount(page(0))).toBe(1)
     expect(pageCount(page(50))).toBe(1)
     expect(pageCount(page(51))).toBe(2)
+  })
+})
+
+describe('scoreClass', () => {
+  it('buckets scores', () => {
+    expect(scoreClass(85)).toBe('score strong')
+    expect(scoreClass(70)).toBe('score strong')
+    expect(scoreClass(45)).toBe('score medium')
+    expect(scoreClass(10)).toBe('score weak')
   })
 })
 
@@ -31,8 +56,8 @@ describe('timeAgo', () => {
 })
 
 describe('fetchPostings', () => {
-  it('throws on an HTTP error', async () => {
-    const fakeFetch = async () => new Response('', { status: 503 })
-    await expect(fetchPostings(0, 50, true, fakeFetch as typeof fetch)).rejects.toThrow('HTTP 503')
+  it('throws the server message on an error', async () => {
+    const fakeFetch = async () => new Response(JSON.stringify({ error: 'Nope' }), { status: 400 })
+    await expect(fetchPostings(0, 50, defaultFilters, fakeFetch as typeof fetch)).rejects.toThrow('Nope')
   })
 })

@@ -2,6 +2,7 @@ package com.internshipradar.ingest;
 
 import java.util.List;
 
+import com.internshipradar.scoring.MatchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -21,15 +22,23 @@ public class FetchScheduler {
 
     private final SourceRegistry registry;
     private final IngestService ingest;
+    private final MatchService matches;
 
-    public FetchScheduler(SourceRegistry registry, IngestService ingest) {
+    public FetchScheduler(SourceRegistry registry, IngestService ingest, MatchService matches) {
         this.registry = registry;
         this.ingest = ingest;
+        this.matches = matches;
     }
 
+    /** Fetch everything, then re-score every user against the updated postings. */
     @Scheduled(initialDelayString = "${radar.fetch.initial-delay}", fixedDelayString = "${radar.fetch.interval}")
     public void runScheduled() {
         runAll(registry.currentSources());
+        try {
+            matches.rescoreAll();
+        } catch (RuntimeException e) {
+            log.error("Re-scoring after the fetch run failed", e);
+        }
     }
 
     public void runAll(List<SourceRegistry.Entry> entries) {

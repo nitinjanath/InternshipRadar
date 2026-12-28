@@ -22,6 +22,7 @@ class FetchSchedulerTest {
 
     @Autowired IngestService ingest;
     @Autowired SourceRegistry registry;
+    @Autowired com.internshipradar.scoring.MatchService matches;
     @Autowired JdbcClient jdbc;
     @Autowired MutableClock clock;
 
@@ -32,7 +33,7 @@ class FetchSchedulerTest {
         DatabaseCleaner.clean(jdbc);
         clock.set(Instant.parse("2027-01-15T12:00:00Z"));
         // The scheduled bean is switched off in tests; build one by hand and call runAll directly.
-        scheduler = new FetchScheduler(registry, ingest);
+        scheduler = new FetchScheduler(registry, ingest, matches);
     }
 
     @Test

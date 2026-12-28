@@ -1,86 +1,106 @@
 import { useEffect, useState } from 'react'
-import { fetchPostings, pageCount, timeAgo, type PostingPage } from './postings'
+import { fetchHealth, type SourceHealth } from '../health/health'
+import { isNewSince } from '../visits'
+import { defaultFilters, fetchPostings, pageCount, scoreClass, timeAgo, type Filters, type PostingPage } from './postings'
 
 const PAGE_SIZE = 50
 
-export default function PostingsPage() {
+export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: string | null; onEditProfile: () => void }) {
   const [page, setPage] = useState(0)
-  const [internshipsOnly, setInternshipsOnly] = useState(true)
+  const [filters, setFilters] = useState<Filters>(defaultFilters)
   const [data, setData] = useState<PostingPage | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [sources, setSources] = useState<SourceHealth[]>([])
+
+  useEffect(() => {
+    fetchHealth().then((h) => setSources(h.sources)).catch(() => setSources([]))
+  }, [])
 
   useEffect(() => {
     let cancelled = false
-    fetchPostings(page, PAGE_SIZE, internshipsOnly)
-      .then((d) => !cancelled && (setData(d), setError(null)))
-      .catch((e: Error) => !cancelled && setError(e.message))
+    // Wait a moment after typing in a filter box before asking the server.
+    const timer = setTimeout(() => {
+      fetchPostings(page, PAGE_SIZE, filters)
+        .then((d) => !cancelled && (setData(d), setError(null)))
+        .catch((e: Error) => !cancelled && setError(e.message))
+    }, 250)
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [page, internshipsOnly])
+  }, [page, filters])
 
-  const toggle = (
-    <label className="toggle">
-      <input
-        type="checkbox"
-        checked={!internshipsOnly}
-        onChange={(e) => {
-          setInternshipsOnly(!e.target.checked)
-          setPage(0)
-        }}
-      />{' '}
-      Show all jobs, not just internships
-    </label>
-  )
+  const update = (change: Partial<Filters>) => {
+    setFilters({ ...filters, ...change })
+    setPage(0)
+  }
 
   if (error) return <p className="bad">{error}</p>
   if (!data) return <p>Loading…</p>
-  if (data.total === 0) {
+  if (!data.hasProfile) {
     return (
-      <>
-        {toggle}
-        <p>No open postings yet. The first fetch runs a few seconds after the app starts; check the Health tab.</p>
-      </>
+      <div className="card">
+        <p>Fill in your profile to see postings ranked for you.</p>
+        <button className="primary" onClick={onEditProfile}>Set up my profile</button>
+      </div>
     )
   }
 
   const pages = pageCount(data)
   return (
     <>
-      {toggle}
-      <p className="muted">
-        {data.total.toLocaleString()} open {internshipsOnly ? 'internships' : 'jobs'}, newest first. Ranking comes
-        in a later slice.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Title</th>
-            <th>Company</th>
-            <th>Location</th>
-            <th>Posted</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.items.map((p) => (
-            <tr key={p.id}>
-              <td>
-                {p.url ? <a href={p.url} target="_blank" rel="noreferrer">{p.title}</a> : p.title}
-                {!internshipsOnly && p.internship && <span className="tag">internship</span>}
-              </td>
-              <td>{p.company}</td>
-              <td>{p.location ?? '—'}</td>
-              <td title={`First seen ${timeAgo(p.firstSeenAt)} via ${p.source}`}>
-                {timeAgo(p.postedAt ?? p.firstSeenAt)}
-              </td>
-            </tr>
+      <div className="filters">
+        <input placeholder="Company" value={filters.company} onChange={(e) => update({ company: e.target.value })} />
+        <input placeholder="Location" value={filters.location} onChange={(e) => update({ location: e.target.value })} />
+        <select value={filters.source} onChange={(e) => update({ source: e.target.value })}>
+          <option value="">All sources</option>
+          {sources.map((s) => (
+            <option key={s.id} value={s.id}>{s.name}</option>
           ))}
-        </tbody>
-      </table>
+        </select>
+        <label>
+          Min score{' '}
+          <input type="number" min={0} max={100} step={5} value={filters.minScore}
+            onChange={(e) => update({ minScore: Number(e.target.value) || 0 })} />
+        </label>
+        <select value={filters.sort} onChange={(e) => update({ sort: e.target.value as Filters['sort'] })}>
+          <option value="score">Best match first</option>
+          <option value="newest">Newest first</option>
+        </select>
+        <label>
+          <input type="checkbox" checked={filters.newSince !== null} disabled={lastVisit === null}
+            onChange={(e) => update({ newSince: e.target.checked ? lastVisit : null })} />{' '}
+          New since last visit
+        </label>
+        <label>
+          <input type="checkbox" checked={!filters.internshipsOnly}
+            onChange={(e) => update({ internshipsOnly: !e.target.checked })} />{' '}
+          Include non-internships
+        </label>
+      </div>
+      <p className="muted">{data.total.toLocaleString()} matches. Postings your hard filters exclude aren't shown.</p>
+      <ul className="postings">
+        {data.items.map((p) => (
+          <li key={p.id}>
+            <span className={scoreClass(p.score)} title="Match score out of 100">{p.score}</span>
+            <div>
+              <div>
+                {p.url ? <a href={p.url} target="_blank" rel="noreferrer"><strong>{p.title}</strong></a> : <strong>{p.title}</strong>}
+                {isNewSince(p.firstSeenAt, lastVisit) && <span className="tag">new</span>}
+                {!p.internship && <span className="tag muted-tag">not an internship</span>}
+              </div>
+              <div className="muted">
+                {p.company} · {p.location ?? 'Location not given'} · {timeAgo(p.postedAt ?? p.firstSeenAt)}
+              </div>
+              <div className="reasons">{p.reasons.join(' · ')}</div>
+            </div>
+          </li>
+        ))}
+      </ul>
       <nav className="pager">
-        <button disabled={page === 0} onClick={() => setPage(page - 1)}>← Newer</button>
+        <button disabled={page === 0} onClick={() => setPage(page - 1)}>← Previous</button>
         <span>Page {page + 1} of {pages}</span>
-        <button disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Older →</button>
+        <button disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next →</button>
       </nav>
     </>
   )

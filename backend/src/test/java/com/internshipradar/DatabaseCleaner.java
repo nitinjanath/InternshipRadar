@@ -9,6 +9,6 @@ public final class DatabaseCleaner {
     }
 
     public static void clean(JdbcClient jdbc) {
-        jdbc.sql("TRUNCATE fetch_log, postings, companies, sources RESTART IDENTITY CASCADE").update();
+        jdbc.sql("TRUNCATE users, fetch_log, postings, companies, sources RESTART IDENTITY CASCADE").update();
     }
 }

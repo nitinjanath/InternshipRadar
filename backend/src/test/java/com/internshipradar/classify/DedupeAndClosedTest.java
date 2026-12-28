@@ -9,11 +9,14 @@ import java.util.List;
 
 import com.internshipradar.DatabaseCleaner;
 import com.internshipradar.IntegrationTest;
+import com.internshipradar.TestApi;
 import com.internshipradar.TestClockConfig.MutableClock;
 import com.internshipradar.ingest.FakeSource;
 import com.internshipradar.ingest.IngestService;
 import com.internshipradar.ingest.RawPosting;
 import com.internshipradar.postings.PostingController;
+import com.internshipradar.profile.Profile;
+import com.internshipradar.scoring.MatchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,11 +32,18 @@ class DedupeAndClosedTest {
     @Autowired TestRestTemplate http;
     @Autowired JdbcClient jdbc;
     @Autowired MutableClock clock;
+    @Autowired MatchService matches;
+
+    TestApi api;
+    TestApi.Session me;
 
     @BeforeEach
     void setUp() {
         DatabaseCleaner.clean(jdbc);
         clock.set(Instant.parse("2027-01-15T12:00:00Z"));
+        api = new TestApi(http);
+        me = api.register("me@example.com");
+        api.saveProfile(me, Profile.empty());
     }
 
     // ---- R3 ----
@@ -49,7 +59,7 @@ class DedupeAndClosedTest {
         assertThat(jdbc.sql("SELECT count(*) FROM postings").query(Long.class).single()).isEqualTo(2);
         PostingController.Page page = list("");
         assertThat(page.total()).isEqualTo(1);
-        assertThat(page.items().get(0).source()).isEqualTo("fake:greenhouse"); // the listing seen first
+        assertThat(page.items().get(0).sourceId()).isEqualTo("fake:greenhouse"); // the listing seen first
     }
 
     @Test
@@ -64,7 +74,7 @@ class DedupeAndClosedTest {
 
         PostingController.Page page = list("");
         assertThat(page.total()).isEqualTo(2);
-        assertThat(page.items()).allMatch(p -> p.source().equals("fake:a"));
+        assertThat(page.items()).allMatch(p -> p.sourceId().equals("fake:a"));
     }
 
     @Test
@@ -74,14 +84,14 @@ class DedupeAndClosedTest {
         ingest.run(a, true);
         clock.advance(Duration.ofMinutes(1));
         ingest.run(b, true);
-        assertThat(list("").items()).extracting(PostingController.PostingSummary::source).containsExactly("fake:a");
+        assertThat(list("").items()).extracting(PostingController.PostingSummary::sourceId).containsExactly("fake:a");
 
         a.setPostings(List.of());
         for (int i = 0; i < 3; i++) {
             runAgain(a);
         }
 
-        assertThat(list("").items()).extracting(PostingController.PostingSummary::source).containsExactly("fake:b");
+        assertThat(list("").items()).extracting(PostingController.PostingSummary::sourceId).containsExactly("fake:b");
     }
 
     @Test
@@ -189,7 +199,8 @@ class DedupeAndClosedTest {
     }
 
     private PostingController.Page list(String extraQuery) {
-        return http.getForObject("/api/postings?size=50" + extraQuery, PostingController.Page.class);
+        matches.rescoreAll();
+        return api.get(me, "/api/postings?size=50" + extraQuery, PostingController.Page.class).getBody();
     }
 
     private Instant closedAt(String externalId) {
