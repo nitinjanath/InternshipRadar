@@ -1,10 +1,14 @@
 // Types and helpers for GET /api/health. Kept free of React so they are easy to unit test.
 
 export interface SourceHealth {
+  id: string
   name: string
   enabled: boolean
   lastSuccessAt: string | null
   consecutiveFailures: number
+  nextAttemptAt: string | null
+  stale: boolean
+  lastError: string | null
 }
 
 export interface HealthResponse {
@@ -31,6 +35,8 @@ export function summarize(health: HealthResponse): string {
   if (count === 0) {
     return 'All systems OK. No sources are configured yet.'
   }
-  const enabled = health.sources.filter((s) => s.enabled).length
-  return `All systems OK. ${enabled} of ${count} sources enabled.`
+  const enabled = health.sources.filter((s) => s.enabled)
+  const stale = enabled.filter((s) => s.stale).length
+  const base = `${enabled.length} of ${count} sources enabled.`
+  return stale === 0 ? `All systems OK. ${base}` : `${base} ${stale} stale: see the table below.`
 }

@@ -1,4 +1,34 @@
-# Company job boards to watch (used from Slice 1). You maintain this list.
-# Which companies go here first is an open question in the spec, so it starts empty.
-greenhouse: []
-lever: []
+# Company job boards to watch. You maintain this list; edits apply at the next fetch run.
+#
+# greenhouse: board tokens. The token is the last part of a board URL such as
+#   https://job-boards.greenhouse.io/asana  ->  asana
+# To check one works: https://boards-api.greenhouse.io/v1/boards/<token>/jobs
+#
+# disabled: source ids to switch off without deleting them, e.g. greenhouse:databricks
+#
+# Note: some big companies (Amazon, Google, Microsoft, Apple, Meta) run their own careers sites
+# instead of Greenhouse or Lever, so they can't be added here.
+
+greenhouse:
+  - affirm
+  - airbnb
+  - asana
+  - brex
+  - cloudflare
+  - coinbase
+  - databricks
+  - datadog
+  - dropbox
+  - duolingo
+  - figma
+  - instacart
+  - lyft
+  - pinterest
+  - robinhood
+  - roblox
+  - samsara
+  - scaleai
+  - twitch
+  - verkada
+
+disabled: []

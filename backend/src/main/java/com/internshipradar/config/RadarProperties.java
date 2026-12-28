@@ -1,0 +1,24 @@
+package com.internshipradar.config;
+
+import java.time.Duration;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * All app-specific settings, bound from the "radar:" section of application.yml
+ * (which in turn reads environment variables).
+ */
+@ConfigurationProperties("radar")
+public record RadarProperties(
+        String companiesFile,
+        String userAgent,
+        Fetch fetch,
+        Duration staleAfter) {
+
+    public record Fetch(
+            boolean schedulerEnabled,
+            Duration minRequestGap,
+            Duration backoffBase,
+            Duration backoffMax) {
+    }
+}

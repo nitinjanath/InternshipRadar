@@ -24,5 +24,6 @@ WORKDIR /app
 RUN useradd --system radar
 USER radar
 COPY --from=backend /backend/build/libs/internship-radar-*.jar app.jar
+COPY config ./config
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

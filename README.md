@@ -4,7 +4,9 @@ Collects new internship postings from public sources, ranks them against your re
 emails you about strong matches, and tracks your applications. Built one slice at a time; see
 [docs/decisions.md](docs/decisions.md) for why things are the way they are.
 
-**Status:** Slice 0 (skeleton). The app starts, migrates the database and shows a health page.
+**Status:** Slice 1. Fetches every company board in `config/companies.yml` from Greenhouse every 30 minutes,
+stores postings without duplicates, logs every fetch, and lists postings newest first. Internship
+filtering and ranking come next.
 
 ## Run it with Docker
 
@@ -20,12 +22,20 @@ docker compose up --build
 
 No `.env` file is needed for local use. To change settings, copy `.env.example` to `.env`.
 
+The first fetch starts about 10 seconds after the app starts and takes about a minute
+(one request per board, spaced out to be polite).
+
+## Choose which companies to watch
+
+Edit `config/companies.yml`. Each entry is a Greenhouse board token (the last part of a URL like
+`https://job-boards.greenhouse.io/asana`). Changes apply at the next fetch run; no restart needed.
+
 ## Develop
 
 Needs Java 21 and Node 22+.
 
 ```sh
-docker compose up -d db mailpit          # just the database and mail catcher
+docker compose up -d db mailpit          # just the database (host port 5433) and mail catcher
 cd backend && ./gradlew bootRun           # API on :8080
 cd frontend && npm install && npm run dev # UI on :5173, proxies /api to :8080
 ```
@@ -55,4 +65,4 @@ docs/       decisions.md: one short entry per design choice
 
 ## Credits
 
-Posting sources will be credited here as they are added.
+- Job postings from companies' public [Greenhouse job boards](https://developers.greenhouse.io/job-board.html).

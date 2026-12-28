@@ -4,7 +4,7 @@ spring:
   application:
     name: internship-radar
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/radar}
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/radar}
     username: ${DATABASE_USER:radar}
     password: ${DATABASE_PASSWORD:radar}
   flyway:
@@ -16,3 +16,18 @@ spring:
 
 server:
   port: ${PORT:8080}
+
+radar:
+  # Which company boards to watch. Relative paths are relative to where the app is started.
+  companies-file: ${COMPANIES_FILE:../config/companies.yml}
+  # Sent with every request so site owners can see who is calling (R6).
+  user-agent: ${USER_AGENT:InternshipRadar/0.1 (personal internship search tool)}
+  fetch:
+    scheduler-enabled: ${FETCH_SCHEDULER_ENABLED:true}
+    interval: ${FETCH_INTERVAL:PT30M}        # ISO-8601 duration: PT30M = 30 minutes
+    initial-delay: ${FETCH_INITIAL_DELAY:PT10S}
+    min-request-gap: PT1S                    # at most one request per second to the same host
+    backoff-base: PT15M                      # first wait after a failure; doubles each time
+    backoff-max: PT12H
+  # A source is reported stale when it hasn't succeeded for this long (R17).
+  stale-after: ${STALE_AFTER:PT2H}
