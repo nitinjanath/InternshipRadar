@@ -14,6 +14,7 @@ export interface PostingSummary {
   firstSeenAt: string
   score: number
   reasons: string[]
+  applicationStatus: string | null
 }
 
 export interface PostingPage {

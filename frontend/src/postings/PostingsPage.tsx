@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchHealth, type SourceHealth } from '../health/health'
 import { isNewSince } from '../visits'
+import { trackPosting } from '../applications/applications'
 import { defaultFilters, fetchPostings, pageCount, scoreClass, timeAgo, type Filters, type PostingPage } from './postings'
 
 const PAGE_SIZE = 50
@@ -29,6 +30,15 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
       clearTimeout(timer)
     }
   }, [page, filters])
+
+  async function track(postingId: number) {
+    try {
+      const app = await trackPosting(postingId)
+      setData((d) => d && { ...d, items: d.items.map((p) => (p.id === postingId ? { ...p, applicationStatus: app.status } : p)) })
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
 
   const update = (change: Partial<Filters>) => {
     setFilters({ ...filters, ...change })
@@ -93,6 +103,13 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
                 {p.company} · {p.location ?? 'Location not given'} · {timeAgo(p.postedAt ?? p.firstSeenAt)}
               </div>
               <div className="reasons">{p.reasons.join(' · ')}</div>
+            </div>
+            <div className="track">
+              {p.applicationStatus ? (
+                <span className="tag">{p.applicationStatus}</span>
+              ) : (
+                <button onClick={() => track(p.id)} title="Add to your applications">Track</button>
+              )}
             </div>
           </li>
         ))}

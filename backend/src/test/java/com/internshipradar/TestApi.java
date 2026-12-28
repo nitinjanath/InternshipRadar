@@ -44,6 +44,10 @@ public class TestApi {
         return http.exchange(path, HttpMethod.PUT, json(session, body), type);
     }
 
+    public <T> ResponseEntity<T> patch(Session session, String path, Object body, Class<T> type) {
+        return http.exchange(path, HttpMethod.PATCH, json(session, body), type);
+    }
+
     public <T> ResponseEntity<T> post(Session session, String path, Object body, Class<T> type) {
         return http.exchange(path, HttpMethod.POST, json(session, body), type);
     }

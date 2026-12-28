@@ -1,0 +1,69 @@
+import { api } from '../api'
+
+export const STATUSES = ['saved', 'applied', 'interviewing', 'offer', 'rejected', 'withdrawn'] as const
+export type Status = (typeof STATUSES)[number]
+
+export interface Application {
+  id: number
+  postingId: number
+  title: string
+  company: string
+  location: string | null
+  url: string | null
+  postingClosed: boolean
+  status: Status
+  appliedOn: string | null // "2027-01-31"
+  followUpOn: string | null
+  notes: string
+  respondedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Funnel {
+  counts: Record<Status, number>
+  total: number
+  submitted: number
+  responded: number
+  responseRate: number | null
+}
+
+export type ApplicationChanges = Partial<Pick<Application, 'status' | 'appliedOn' | 'followUpOn' | 'notes'>>
+
+export const listApplications = () => api<Application[]>('/api/applications')
+
+export const trackPosting = (postingId: number) =>
+  api<Application>('/api/applications', { method: 'POST', body: JSON.stringify({ postingId }) })
+
+export const updateApplication = (id: number, changes: ApplicationChanges) =>
+  api<Application>(`/api/applications/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
+
+export const loadFunnel = () => api<Funnel>('/api/stats/funnel')
+
+/** Today's date in the user's own time zone, as "YYYY-MM-DD". */
+export function localToday(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/**
+ * What to send when the status changes. Moving to "applied" without an applied date fills in today,
+ * because that's almost always when you applied.
+ */
+export function statusChange(app: Pick<Application, 'appliedOn'>, status: Status, today: string): ApplicationChanges {
+  return status === 'applied' && !app.appliedOn ? { status, appliedOn: today } : { status }
+}
+
+/** A follow-up is due on or before today, for applications that are still open. */
+export function isFollowUpDue(app: Pick<Application, 'followUpOn' | 'status'>, today: string): boolean {
+  const open = app.status !== 'offer' && app.status !== 'rejected' && app.status !== 'withdrawn'
+  return open && app.followUpOn !== null && app.followUpOn <= today // ISO dates compare correctly as strings
+}
+
+export function formatRate(rate: number | null): string {
+  return rate === null ? '—' : `${Math.round(rate * 100)}%`
+}
+
+export function statusLabel(status: Status): string {
+  return status[0].toUpperCase() + status.slice(1)
+}

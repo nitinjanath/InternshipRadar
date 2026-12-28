@@ -159,3 +159,29 @@ browser (localStorage) and sent as `newSince`; the server just filters on `first
 Intern" whose description mentions Python and SQL outranks a "Software Engineer Intern" whose description
 names none of the user's skills. Include keywords such as "software engineer" are the current lever; the
 labeled evaluation will show whether the weights should change.
+
+## Slice 4: application tracker and funnel
+
+**One application per posting per user.** `UNIQUE (user_id, posting_id)` means "Track" can't create duplicates;
+tracking the same posting again answers 409. Applications keep pointing at their posting even after it closes,
+and the list shows "posting closed" instead of hiding them.
+
+**Someone else's application answers 404, not 403.** Every query filters on the logged-in user's id, so another
+user's application simply isn't found, and the API doesn't confirm that the id exists.
+
+**PATCH is a real partial update.** The body is read as raw JSON so the server can tell a field that wasn't sent
+(keep it) from a field sent as `null` (clear it). A Java record would turn both into null. The row is locked
+(`SELECT ... FOR UPDATE`) during the change so two quick edits can't overwrite each other.
+
+**"Got a response" is remembered as `responded_at`, not read from the current status.** It's set the first time an
+application reaches interviewing, offer or rejected (a rejection is still a response). Withdrawing afterwards keeps
+it, because you did hear back. Moving back to saved or applied clears it, since that's how a mis-click gets fixed.
+Response rate = responded / submitted, where submitted means anything past "saved"; it is empty (not 0%) when
+nothing has been submitted yet.
+
+**Dates are calendar dates chosen by the browser.** `applied_on` and `follow_up_on` are SQL `DATE`s, and the
+React app fills in "today" in the user's own time zone when the status moves to applied. Letting the server pick
+"today" in UTC would record an 8 pm Central application as the next day.
+
+**No delete endpoint yet.** The spec's API lists GET, POST and PATCH for applications; "withdrawn" covers
+abandoning one. Deleting the account (Slice 7) removes all of them.

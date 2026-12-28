@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Shows postings from the visible_postings view (open, each job once) that passed the user's hard
  * filters, with the active scorer's score and reasons. Optional filters: company, location, source,
  * minScore, newSince (only postings first seen after this time), internshipsOnly (default true).
+ * Each posting also carries the user's application status for it, if they track it.
  * sort=score (default, best first) or sort=newest.
  */
 @RestController
@@ -33,7 +34,8 @@ public class PostingController {
 
     public record PostingSummary(long id, String company, String title, String location, String url,
                                  String sourceId, String source, boolean internship, Instant postedAt,
-                                 Instant firstSeenAt, int score, List<String> reasons) {
+                                 Instant firstSeenAt, int score, List<String> reasons,
+                                 String applicationStatus) {
     }
 
     /** hasProfile is false until the user saves a profile; the UI then asks them to fill it in. */
@@ -50,6 +52,7 @@ public class PostingController {
             JOIN matches m ON m.posting_id = p.id AND m.user_id = :user AND m.scorer_version = :version
             JOIN companies c ON c.id = p.company_id
             JOIN sources s ON s.id = p.source_id
+            LEFT JOIN applications a ON a.posting_id = p.id AND a.user_id = :user
             WHERE (p.is_internship OR NOT :internshipsOnly)
               AND m.score >= :minScore
               AND (:company = '' OR c.name ILIKE :companyLike ESCAPE '\\')
@@ -86,7 +89,8 @@ public class PostingController {
 
         List<PostingSummary> items = bind(jdbc.sql("""
                 SELECT p.id, c.name AS company, p.title, p.location, p.url, p.source_id, s.name AS source,
-                       p.is_internship, p.posted_at, p.first_seen_at, m.score, m.reasons::text AS reasons
+                       p.is_internship, p.posted_at, p.first_seen_at, m.score, m.reasons::text AS reasons,
+                       a.status AS application_status
                 """ + FROM_AND_WHERE + " ORDER BY " + orderBy + " LIMIT :limit OFFSET :offset"),
                 user, internshipsOnly, minScore, company, location, source, newSince)
                 .param("limit", size)
@@ -103,7 +107,8 @@ public class PostingController {
                         Db.instant(rs, "posted_at"),
                         Db.instant(rs, "first_seen_at"),
                         rs.getInt("score"),
-                        parseReasons(rs.getString("reasons"))))
+                        parseReasons(rs.getString("reasons")),
+                        rs.getString("application_status")))
                 .list();
         long total = bind(jdbc.sql("SELECT count(*) " + FROM_AND_WHERE),
                 user, internshipsOnly, minScore, company, location, source, newSince)
