@@ -1,0 +1,18 @@
+# All settings that differ between machines come from environment variables.
+# The values after the colon are local-development defaults; see .env.example.
+spring:
+  application:
+    name: internship-radar
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/radar}
+    username: ${DATABASE_USER:radar}
+    password: ${DATABASE_PASSWORD:radar}
+  flyway:
+    enabled: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: UTC
+
+server:
+  port: ${PORT:8080}
