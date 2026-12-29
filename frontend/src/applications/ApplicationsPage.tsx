@@ -15,7 +15,7 @@ import {
   type Status,
 } from './applications'
 
-export default function ApplicationsPage() {
+export default function ApplicationsPage({ onFindPostings }: { onFindPostings: () => void }) {
   const [apps, setApps] = useState<Application[] | null>(null)
   const [funnel, setFunnel] = useState<Funnel | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -39,43 +39,61 @@ export default function ApplicationsPage() {
     }
   }
 
-  if (error && !apps) return <p className="bad">{error}</p>
-  if (!apps || !funnel) return <p>Loading…</p>
+  if (error && !apps) return <p className="error-box">{error}</p>
+  if (!apps || !funnel) return <p className="muted">Loading…</p>
 
+  const due = apps.filter((a) => isFollowUpDue(a, today)).length
   return (
     <>
+      <div className="page-head">
+        <div>
+          <h2>Applications</h2>
+          <p className="muted">
+            {due > 0 ? `${due} follow-up${due === 1 ? ' is' : 's are'} due. ` : ''}
+            Changes save as you make them.
+          </p>
+        </div>
+      </div>
       <section className="funnel">
         {STATUSES.map((s) => (
-          <div key={s}>
+          <div key={s} className="card stat">
             <strong>{funnel.counts[s]}</strong>
             <span>{statusLabel(s)}</span>
           </div>
         ))}
-        <div title={`${funnel.responded} of ${funnel.submitted} sent applications got a response`}>
+        <div className="card stat rate" title={`${funnel.responded} of ${funnel.submitted} sent applications got a response`}>
           <strong>{formatRate(funnel.responseRate)}</strong>
           <span>Response rate</span>
         </div>
       </section>
-      {error && <p className="bad">{error}</p>}
+      {error && <p className="error-box">{error}</p>}
       {apps.length === 0 ? (
-        <p>No applications yet. Use <strong>Track</strong> on a posting to add it here.</p>
+        <div className="card empty">
+          <h2>No applications yet</h2>
+          <p>Press <strong>Track</strong> on a posting to follow it here.</p>
+          <button className="primary" onClick={onFindPostings}>Browse postings</button>
+        </div>
       ) : (
         <ul className="applications">
           {apps.map((a) => (
-            <li key={a.id} className={isFollowUpDue(a, today) ? 'due' : ''}>
-              <div>
-                {a.url ? <a href={a.url} target="_blank" rel="noreferrer"><strong>{a.title}</strong></a> : <strong>{a.title}</strong>}
-                {a.postingClosed && <span className="tag muted-tag">posting closed</span>}
-                {isFollowUpDue(a, today) && <span className="tag due-tag">follow up</span>}
-                <div className="muted">{a.company} · {a.location ?? 'Location not given'}</div>
+            <li key={a.id} className={`card app${isFollowUpDue(a, today) ? ' due' : ''}`}>
+              <div className="app-head">
+                <div>
+                  <div className="posting-title">
+                    {a.url ? <a href={a.url} target="_blank" rel="noreferrer">{a.title}</a> : a.title}
+                    {a.postingClosed && <span className="tag muted-tag">posting closed</span>}
+                    {isFollowUpDue(a, today) && <span className="tag due-tag">follow up</span>}
+                  </div>
+                  <div className="posting-meta">
+                    <span className="company">{a.company}</span> · {a.location ?? 'Location not given'}
+                  </div>
+                </div>
+                <select className={`status-${a.status}`} value={a.status} aria-label="Status"
+                  onChange={(e) => change(a, statusChange(a, e.target.value as Status, today))}>
+                  {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+                </select>
               </div>
               <div className="app-fields">
-                <label>
-                  Status
-                  <select value={a.status} onChange={(e) => change(a, statusChange(a, e.target.value as Status, today))}>
-                    {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-                  </select>
-                </label>
                 <label>
                   Applied on
                   <input type="date" value={a.appliedOn ?? ''} onChange={(e) => change(a, { appliedOn: e.target.value || null })} />
@@ -84,8 +102,8 @@ export default function ApplicationsPage() {
                   Follow up on
                   <input type="date" value={a.followUpOn ?? ''} onChange={(e) => change(a, { followUpOn: e.target.value || null })} />
                 </label>
+                <Notes app={a} onSave={(notes) => change(a, { notes })} />
               </div>
-              <Notes app={a} onSave={(notes) => change(a, { notes })} />
             </li>
           ))}
         </ul>
@@ -100,7 +118,7 @@ function Notes({ app, onSave }: { app: Application; onSave: (notes: string) => v
   return (
     <label className="notes">
       Notes
-      <textarea rows={2} maxLength={10000} value={text} onChange={(e) => setText(e.target.value)}
+      <textarea rows={1} maxLength={10000} placeholder="Recruiter name, referral, interview prep…" value={text} onChange={(e) => setText(e.target.value)}
         onBlur={() => text !== app.notes && onSave(text)} />
     </label>
   )

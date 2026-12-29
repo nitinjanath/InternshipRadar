@@ -84,3 +84,8 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
   if (days <= 30) return days === 1 ? '1 day ago' : `${days} days ago`
   return then.toLocaleDateString()
 }
+
+/** "Greenhouse: figma" → "Greenhouse", "GitHub list: owner/repo" → "GitHub list"; the full name goes in a tooltip. */
+export function sourceKind(sourceName: string): string {
+  return sourceName.split(':')[0].trim()
+}

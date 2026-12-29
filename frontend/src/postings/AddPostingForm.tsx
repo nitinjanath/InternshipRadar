@@ -29,15 +29,21 @@ export default function AddPostingForm({ onAdded, onCancel }: { onAdded: (messag
   }
 
   return (
-    <form className="card add-posting" onSubmit={submit}>
+    <form className="card stack add-posting" onSubmit={submit}>
       <h3>Add a posting by hand</h3>
-      <input placeholder="Company *" value={form.company} onChange={(e) => set({ company: e.target.value })} />
-      <input placeholder="Title *" value={form.title} onChange={(e) => set({ title: e.target.value })} />
-      <input placeholder="Location" value={form.location} onChange={(e) => set({ location: e.target.value })} />
-      <input placeholder="Posting URL * (https://…)" value={form.url} onChange={(e) => set({ url: e.target.value })} />
-      <textarea placeholder="Description (paste it for better scoring)" rows={5} value={form.description}
-        onChange={(e) => set({ description: e.target.value })} />
-      {problems.map((p) => <p key={p} className="bad">{p}</p>)}
+      <p className="muted" style={{ margin: 0 }}>For a job the sources don't list. Everyone using this app will see it.</p>
+      <div className="row">
+        <label>Company<input value={form.company} onChange={(e) => set({ company: e.target.value })} /></label>
+        <label>Title<input value={form.title} onChange={(e) => set({ title: e.target.value })} /></label>
+      </div>
+      <div className="row">
+        <label>Posting URL<input placeholder="https://…" value={form.url} onChange={(e) => set({ url: e.target.value })} /></label>
+        <label><span>Location <span className="hint">(optional)</span></span>
+          <input value={form.location} onChange={(e) => set({ location: e.target.value })} /></label>
+      </div>
+      <label><span>Description <span className="hint">(optional, but pasting it makes the score much better)</span></span>
+        <textarea rows={5} value={form.description} onChange={(e) => set({ description: e.target.value })} /></label>
+      {problems.map((p) => <p key={p} className="error-box">{p}</p>)}
       <div>
         <button className="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Add posting'}</button>{' '}
         <button type="button" onClick={onCancel}>Cancel</button>

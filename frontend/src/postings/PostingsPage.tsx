@@ -3,7 +3,7 @@ import { fetchHealth, type SourceHealth } from '../health/health'
 import { isNewSince } from '../visits'
 import { trackPosting } from '../applications/applications'
 import AddPostingForm from './AddPostingForm'
-import { defaultFilters, fetchPostings, pageCount, scoreClass, timeAgo, type Filters, type PostingPage } from './postings'
+import { defaultFilters, fetchPostings, pageCount, scoreClass, sourceKind, timeAgo, type Filters, type PostingPage } from './postings'
 
 const PAGE_SIZE = 50
 
@@ -49,12 +49,13 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
     setPage(0)
   }
 
-  if (error) return <p className="bad">{error}</p>
-  if (!data) return <p>Loading…</p>
+  if (error) return <p className="error-box">{error}</p>
+  if (!data) return <p className="muted">Loading…</p>
   if (!data.hasProfile) {
     return (
-      <div className="card">
-        <p>Fill in your profile to see postings ranked for you.</p>
+      <div className="card empty">
+        <h2>Let's rank postings for you</h2>
+        <p>Paste your resume and preferences, and every internship gets a score from 0 to 100 with reasons.</p>
         <button className="primary" onClick={onEditProfile}>Set up my profile</button>
       </div>
     )
@@ -68,62 +69,80 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
   }
   return (
     <>
-      {adding ? (
-        <AddPostingForm onAdded={added} onCancel={() => setAdding(false)} />
-      ) : (
-        <p>
-          <button onClick={() => (setAdding(true), setNotice(null))}>+ Add a posting by hand</button>
-          {notice && <span className="muted"> {notice}</span>}
-        </p>
-      )}
-      <div className="filters">
-        <input placeholder="Company" value={filters.company} onChange={(e) => update({ company: e.target.value })} />
-        <input placeholder="Location" value={filters.location} onChange={(e) => update({ location: e.target.value })} />
-        <select value={filters.source} onChange={(e) => update({ source: e.target.value })}>
-          <option value="">All sources</option>
-          {sources.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
-          ))}
-        </select>
-        <label>
-          Min score{' '}
-          <input type="number" min={0} max={100} step={5} value={filters.minScore}
-            onChange={(e) => update({ minScore: Number(e.target.value) || 0 })} />
-        </label>
-        <select value={filters.sort} onChange={(e) => update({ sort: e.target.value as Filters['sort'] })}>
-          <option value="score">Best match first</option>
-          <option value="newest">Newest first</option>
-        </select>
-        <label>
-          <input type="checkbox" checked={filters.newSince !== null} disabled={lastVisit === null}
-            onChange={(e) => update({ newSince: e.target.checked ? lastVisit : null })} />{' '}
-          New since last visit
-        </label>
-        <label>
-          <input type="checkbox" checked={!filters.internshipsOnly}
-            onChange={(e) => update({ internshipsOnly: !e.target.checked })} />{' '}
-          Include non-internships
-        </label>
+      <div className="page-head">
+        <div>
+          <h2>Your matches</h2>
+          <p className="muted">Best fits first. Postings your profile's hard filters rule out aren't shown.</p>
+        </div>
+        {!adding && <button onClick={() => (setAdding(true), setNotice(null))}>+ Add a posting</button>}
       </div>
-      <p className="muted">{data.total.toLocaleString()} matches. Postings your hard filters exclude aren't shown.</p>
+      {adding && <AddPostingForm onAdded={added} onCancel={() => setAdding(false)} />}
+      {notice && <p className="notice">{notice}</p>}
+
+      <section className="card toolbar">
+        <div className="toolbar-row">
+          <input placeholder="Company" value={filters.company} onChange={(e) => update({ company: e.target.value })} />
+          <input placeholder="Location" value={filters.location} onChange={(e) => update({ location: e.target.value })} />
+          <select value={filters.source} onChange={(e) => update({ source: e.target.value })}>
+            <option value="">All sources</option>
+            {sources.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+          <select value={filters.sort} onChange={(e) => update({ sort: e.target.value as Filters['sort'] })}>
+            <option value="score">Best match first</option>
+            <option value="newest">Newest first</option>
+          </select>
+        </div>
+        <div className="toolbar-options">
+          <label className="min-score">
+            Min score
+            <input type="range" min={0} max={100} step={5} value={filters.minScore}
+              onChange={(e) => update({ minScore: Number(e.target.value) })} />
+            <strong>{filters.minScore}</strong>
+          </label>
+          <label title={lastVisit ? undefined : 'Available from your second visit'}>
+            <input type="checkbox" checked={filters.newSince !== null} disabled={lastVisit === null}
+              onChange={(e) => update({ newSince: e.target.checked ? lastVisit : null })} />
+            New since last visit
+          </label>
+          <label>
+            <input type="checkbox" checked={!filters.internshipsOnly}
+              onChange={(e) => update({ internshipsOnly: !e.target.checked })} />
+            Include non-internships
+          </label>
+        </div>
+      </section>
+
+      <div className="results-head">
+        <span><strong>{data.total.toLocaleString()}</strong> {data.total === 1 ? 'match' : 'matches'}</span>
+        {pages > 1 && <span className="muted">Page {page + 1} of {pages}</span>}
+      </div>
+      {data.items.length === 0 && (
+        <div className="card empty"><p>Nothing matches these filters. Try loosening them.</p></div>
+      )}
       <ul className="postings">
         {data.items.map((p) => (
-          <li key={p.id}>
+          <li key={p.id} className="card posting">
             <span className={scoreClass(p.score)} title="Match score out of 100">{p.score}</span>
-            <div>
-              <div>
-                {p.url ? <a href={p.url} target="_blank" rel="noreferrer"><strong>{p.title}</strong></a> : <strong>{p.title}</strong>}
-                {isNewSince(p.firstSeenAt, lastVisit) && <span className="tag">new</span>}
+            <div className="posting-main">
+              <div className="posting-title">
+                {p.url ? <a href={p.url} target="_blank" rel="noreferrer">{p.title}</a> : p.title}
+                {isNewSince(p.firstSeenAt, lastVisit) && <span className="tag new">New</span>}
                 {!p.internship && <span className="tag muted-tag">not an internship</span>}
               </div>
-              <div className="muted">
-                {p.company} · {p.location ?? 'Location not given'} · {timeAgo(p.postedAt ?? p.firstSeenAt)}
+              <div className="posting-meta">
+                <span className="company">{p.company}</span> · {p.location ?? 'Location not given'} ·{' '}
+                {timeAgo(p.postedAt ?? p.firstSeenAt)}
+                <span className="via" title={p.source}> · via {sourceKind(p.source)}</span>
               </div>
-              <div className="reasons">{p.reasons.join(' · ')}</div>
+              {p.reasons.length > 0 && (
+                <div className="chips">{p.reasons.map((r) => <span key={r} className="chip">{r}</span>)}</div>
+              )}
             </div>
-            <div className="track">
+            <div className="posting-side">
               {p.applicationStatus ? (
-                <span className="tag">{p.applicationStatus}</span>
+                <span className={`status status-${p.applicationStatus}`}>{p.applicationStatus}</span>
               ) : (
                 <button onClick={() => track(p.id)} title="Add to your applications">Track</button>
               )}
@@ -131,11 +150,13 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
           </li>
         ))}
       </ul>
-      <nav className="pager">
-        <button disabled={page === 0} onClick={() => setPage(page - 1)}>← Previous</button>
-        <span>Page {page + 1} of {pages}</span>
-        <button disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next →</button>
-      </nav>
+      {pages > 1 && (
+        <nav className="pager">
+          <button disabled={page === 0} onClick={() => setPage(page - 1)}>← Previous</button>
+          <span>Page {page + 1} of {pages}</span>
+          <button disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next →</button>
+        </nav>
+      )}
     </>
   )
 }

@@ -234,3 +234,12 @@ appear in the source filter.
 "Hybrid - New York, NY" where the list wrote "New York, NY", so the same Coinbase job appeared twice. The dedupe
 key now drops a leading "Hybrid", "Remote", "On-site" or "In-office" plus a dash or colon before taking the city.
 Keys are recomputed at startup, so existing postings pick this up without a migration.
+
+## UI pass
+
+**One stylesheet with colour variables, no UI library.** The redesign (top bar, cards, score rings, reason chips,
+coloured status pills) is plain CSS in `index.css`, with colours and spacing as CSS variables at the top, so there
+is no new dependency and the whole look can be changed in one place. A media query restacks pages below 760px.
+
+**Alert settings are now on the Profile page.** The threshold and daily limit were stored with the profile but had
+no inputs, so they could only stay at 70 and 10. They now have a slider and a number box under "Email alerts".

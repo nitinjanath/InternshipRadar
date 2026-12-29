@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultFilters, fetchPostings, pageCount, postingsUrl, scoreClass, timeAgo, type PostingPage } from './postings'
+import { defaultFilters, fetchPostings, pageCount, postingsUrl, scoreClass, sourceKind, timeAgo, type PostingPage } from './postings'
 
 describe('postingsUrl', () => {
   it('leaves default filters out of the URL', () => {
@@ -59,5 +59,13 @@ describe('fetchPostings', () => {
   it('throws the server message on an error', async () => {
     const fakeFetch = async () => new Response(JSON.stringify({ error: 'Nope' }), { status: 400 })
     await expect(fetchPostings(0, 50, defaultFilters, fakeFetch as typeof fetch)).rejects.toThrow('Nope')
+  })
+})
+
+describe('sourceKind', () => {
+  it('keeps the kind of source and drops the board or repo name', () => {
+    expect(sourceKind('Greenhouse: figma')).toBe('Greenhouse')
+    expect(sourceKind('GitHub list: vanshb03/Summer2027-Internships')).toBe('GitHub list')
+    expect(sourceKind('Added by hand')).toBe('Added by hand')
   })
 })

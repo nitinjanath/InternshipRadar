@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from './api'
 import ApplicationsPage from './applications/ApplicationsPage'
 import LoginPage from './auth/LoginPage'
+import Logo from './Logo'
 import { logout, me, type Me } from './auth/auth'
 import HealthPage from './health/HealthPage'
 import PostingsPage from './postings/PostingsPage'
@@ -9,6 +10,13 @@ import ProfilePage from './profile/ProfilePage'
 import { rememberVisit } from './visits'
 
 type Tab = 'postings' | 'applications' | 'profile' | 'health'
+
+const TAB_LABELS: Record<Tab, string> = {
+  postings: 'Postings',
+  applications: 'Applications',
+  profile: 'Profile',
+  health: 'Sources',
+}
 
 export default function App() {
   const [user, setUser] = useState<Me | null | undefined>(undefined) // undefined = still checking
@@ -26,33 +34,36 @@ export default function App() {
       })
   }, [])
 
-  if (startupError) return <main><p className="bad">{startupError}</p></main>
-  if (user === undefined) return <main><p>Loading…</p></main>
+  if (startupError) return <main><p className="error-box">{startupError}</p></main>
+  if (user === undefined) return <main><p className="muted">Loading…</p></main>
+  if (!user) return <main><LoginPage onLoggedIn={setUser} /></main>
 
   return (
-    <main>
-      <header>
-        <h1>Internship Radar</h1>
-        {user && (
+    <>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand"><Logo /> Internship Radar</div>
           <nav className="tabs">
-            {(['postings', 'applications', 'profile', 'health'] as Tab[]).map((t) => (
+            {(Object.keys(TAB_LABELS) as Tab[]).map((t) => (
               <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
-                {t[0].toUpperCase() + t.slice(1)}
+                {TAB_LABELS[t]}
               </button>
             ))}
-            <button onClick={() => logout().finally(() => setUser(null))} title={user.email}>Log out</button>
           </nav>
-        )}
+          <div className="account">
+            <span className="email">{user.email}</span>
+            <button className="ghost" onClick={() => logout().finally(() => setUser(null))}>Log out</button>
+          </div>
+        </div>
       </header>
-      {!user && <LoginPage onLoggedIn={setUser} />}
-      {user && tab === 'postings' && (
-        <PostingsPage key={listVersion} lastVisit={lastVisit} onEditProfile={() => setTab('profile')} />
-      )}
-      {user && tab === 'applications' && <ApplicationsPage />}
-      {user && tab === 'profile' && (
-        <ProfilePage onSaved={() => setListVersion((v) => v + 1)} />
-      )}
-      {user && tab === 'health' && <HealthPage />}
-    </main>
+      <main>
+        {tab === 'postings' && (
+          <PostingsPage key={listVersion} lastVisit={lastVisit} onEditProfile={() => setTab('profile')} />
+        )}
+        {tab === 'applications' && <ApplicationsPage onFindPostings={() => setTab('postings')} />}
+        {tab === 'profile' && <ProfilePage onSaved={() => setListVersion((v) => v + 1)} />}
+        {tab === 'health' && <HealthPage />}
+      </main>
+    </>
   )
 }

@@ -70,50 +70,79 @@ export default function ProfilePage({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <form className="card" onSubmit={submit}>
-      <p className="muted">
-        Your profile is private to your account. Lists can be separated by commas or new lines.
-      </p>
-      <label>
-        Resume text <span className="muted">(paste it in; technical terms in it count as skills)</span>
-        <textarea rows={10} value={form.resumeText} onChange={set('resumeText')} maxLength={50000} />
-      </label>
-      <label>
-        Skills <span className="muted">(e.g. Java, Python, SQL, React)</span>
-        <input value={form.skills} onChange={set('skills')} />
-      </label>
-      <label>
-        Preferred locations{' '}
-        <span className="muted">(e.g. New York, Remote, US; leave empty for anywhere)</span>
-        <input value={form.locations} onChange={set('locations')} />
-      </label>
-      <div className="row">
-        <label>
-          Graduation year
-          <input inputMode="numeric" value={form.gradYear} onChange={set('gradYear')} placeholder="2029" />
-        </label>
-        <label>
-          Degree
-          <select value={form.degree} onChange={set('degree')}>
-            <option value="">Not set</option>
-            <option value="bachelors">Bachelor's</option>
-            <option value="masters">Master's</option>
-            <option value="phd">PhD</option>
-          </select>
-        </label>
+    <form onSubmit={submit}>
+      <div className="page-head">
+        <div>
+          <h2>Your profile</h2>
+          <p className="muted">Private to your account and never written to logs. Separate list items with commas.</p>
+        </div>
       </div>
-      <label>
-        Keywords to include <span className="muted">(boost postings that mention them, e.g. backend, fintech)</span>
-        <input value={form.includeKeywords} onChange={set('includeKeywords')} />
-      </label>
-      <label>
-        Keywords to exclude{' '}
-        <span className="muted">(hide postings whose title, company or description mention them)</span>
-        <input value={form.excludeKeywords} onChange={set('excludeKeywords')} />
-      </label>
-      {error && <p className="bad">{error}</p>}
-      {status && <p className="good">{status}</p>}
-      <button type="submit" className="primary">Save profile</button>
+      <div className="profile-grid">
+        <section className="card stack resume">
+          <h3>Resume</h3>
+          <label>
+            <span className="hint">Paste the text of your resume. Technical terms in it count as skills.</span>
+            <textarea value={form.resumeText} onChange={set('resumeText')} maxLength={50000} />
+          </label>
+        </section>
+        <div className="stack">
+          <section className="card stack">
+            <h3>What you're looking for</h3>
+            <label>
+              <span>Skills <span className="hint">e.g. Java, Python, SQL, React</span></span>
+              <input value={form.skills} onChange={set('skills')} />
+            </label>
+            <label>
+              <span>Preferred locations <span className="hint">e.g. New York, Remote, US; empty = anywhere</span></span>
+              <input value={form.locations} onChange={set('locations')} />
+            </label>
+            <div className="row">
+              <label>
+                Graduation year
+                <input inputMode="numeric" value={form.gradYear} onChange={set('gradYear')} placeholder="2029" />
+              </label>
+              <label>
+                Degree
+                <select value={form.degree} onChange={set('degree')}>
+                  <option value="">Not set</option>
+                  <option value="bachelors">Bachelor's</option>
+                  <option value="masters">Master's</option>
+                  <option value="phd">PhD</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              <span>Keywords to boost <span className="hint">e.g. software engineer, backend</span></span>
+              <input value={form.includeKeywords} onChange={set('includeKeywords')} />
+            </label>
+            <label>
+              <span>Keywords to hide <span className="hint">postings mentioning these are removed</span></span>
+              <input value={form.excludeKeywords} onChange={set('excludeKeywords')} />
+            </label>
+          </section>
+          <section className="card stack">
+            <h3>Email alerts</h3>
+            <label>
+              <span>Alert threshold <span className="hint">email me about new postings scoring at least</span></span>
+              <div className="threshold">
+                <input type="range" min={0} max={100} step={5} value={form.alertThreshold}
+                  onChange={(e) => setForm({ ...form, alertThreshold: Number(e.target.value) })} />
+                <output>{form.alertThreshold}</output>
+              </div>
+            </label>
+            <label>
+              <span>Daily limit <span className="hint">most postings emailed per day; 0 turns alerts off</span></span>
+              <input type="number" min={0} max={50} value={form.dailyAlertCap}
+                onChange={(e) => setForm({ ...form, dailyAlertCap: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} />
+            </label>
+          </section>
+        </div>
+      </div>
+      <div className="save-bar">
+        <button type="submit" className="primary">Save profile</button>
+        {error && <span className="bad">{error}</span>}
+        {status && <span className="good">{status}</span>}
+      </div>
     </form>
   )
 }
