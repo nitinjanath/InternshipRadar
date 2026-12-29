@@ -4,7 +4,7 @@ Collects new internship postings from public sources, ranks them against your re
 emails you about strong matches, and tracks your applications. Built one slice at a time; see
 [docs/decisions.md](docs/decisions.md) for why things are the way they are.
 
-**Status:** Slice 5, the version-1 core. Every 30 minutes it fetches the company boards and GitHub internship
+**Status:** Slice 6. Version-1 core plus labels, an evaluation script and a second scorer (embedding-v2). Every 30 minutes it fetches the company boards and GitHub internship
 lists in `config/companies.yml`, and you can add any posting by hand. It recognises internships, hides closed
 postings and cross-source duplicates, ranks what's left for each user with reasons, emails new strong matches
 (at most a daily limit, never the same posting twice), and tracks applications with a funnel summary.
@@ -41,6 +41,43 @@ miss: paste its URL, company and title, and ideally the description so it can be
 counted per UTC day; 0 turns alerts off). Each posting is emailed at most once, ever. Locally the emails land in
 Mailpit at http://localhost:8025. Your profile is
 only visible to your account and is never written to the logs.
+
+## Measure the ranking (labels, two scorers, evaluation)
+
+Every posting gets two scores: **keyword-v1** (skills, keywords, location and graduation year) and, if you
+switch it on, **embedding-v2** (how close the posting's meaning is to your resume, blended 60/40 with
+keyword-v1). The list shows `SCORER_VERSION` (default `keyword-v1`).
+
+**Switch on embedding-v2** (free, runs on your Mac, your resume never leaves it):
+
+```sh
+brew install ollama
+ollama serve                    # leave running, or: brew services start ollama
+ollama pull nomic-embed-text    # once, about 275 MB
+EMBEDDING_PROVIDER=ollama ./gradlew bootRun    # from backend/
+```
+
+The first run embeds every internship (about a minute for 3,000); after that only new ones. If Ollama is
+not running, embedding-v2 pauses and keeps its last scores; keyword-v1 is unaffected.
+
+**Label postings.** Each posting has **Good fit** and **Bad fit** buttons (click again to clear). To label a
+fair sample, sort by **Shuffled (for labeling)** and tick **Unlabeled only**: labeling only the top of one
+scorer's list would favour that scorer. Aim for at least 100 labels; the counter above the list tracks it.
+
+**Evaluate:**
+
+```sh
+scripts/evaluate                          # everyone with labels
+scripts/evaluate --email you@example.com  # just you
+```
+
+For each scorer it prints precision at 10 (share of the top 10 you labeled good), how many of your good fits
+are in its top 20, and the random baseline (what a shuffled list would get), then writes
+`evaluation-results.csv` (users by id, not email). Only postings that are still open count.
+
+### Results
+
+Not measured yet: this needs at least 100 labels from real use. The table from `scripts/evaluate` goes here.
 
 ## Autofill applications (Chrome extension)
 
@@ -105,6 +142,7 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 
 ```
 backend/    Spring Boot API (Java 21), Flyway migrations in src/main/resources/db/migration
+scripts/    evaluate: ranking quality per scorer from your labels
 frontend/   React + TypeScript (Vite)
 extension/  Chrome extension for autofill (plain JavaScript, no build step)
 config/     companies.yml: which company job boards to watch (you maintain it)

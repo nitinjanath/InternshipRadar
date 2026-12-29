@@ -63,11 +63,13 @@ class AccountPrivacyTest {
         for (TestApi.Session s : List.of(ada, bob)) {
             api.put(s, "/api/autofill/details", com.internshipradar.autofill.ApplicantDetails.empty(), String.class);
             api.post(s, "/api/autofill/token", null, String.class);
+            long posting = jdbc.sql("SELECT id FROM postings LIMIT 1").query(Long.class).single();
+            api.put(s, "/api/labels/" + posting, java.util.Map.of("label", "good"), String.class);
         }
 
         jdbc.sql("DELETE FROM users WHERE email = 'ada@example.com'").update();
 
-        for (String table : List.of("sessions", "profiles", "matches", "applicant_details", "extension_tokens")) {
+        for (String table : List.of("sessions", "profiles", "matches", "applicant_details", "extension_tokens", "labels")) {
             long adaRows = jdbc.sql("SELECT count(*) FROM " + table
                     + " t WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = t.user_id)").query(Long.class).single();
             assertThat(adaRows).as(table).isZero();

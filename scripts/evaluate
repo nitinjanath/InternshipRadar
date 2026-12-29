@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+# Measures how well each scorer ranks the postings you labeled (R16): precision at 10 and how many of
+# your good fits land in the top 20, per scorer version. Prints a table and writes evaluation-results.csv.
+#
+#   scripts/evaluate                         everyone who has labels
+#   scripts/evaluate --email you@example.com just you
+#   scripts/evaluate --csv some/file.csv     write the CSV somewhere else
+#
+# Uses the same DATABASE_URL / DATABASE_USER / DATABASE_PASSWORD as the app (defaults: the local database).
+set -e
+cd "$(dirname "$0")/../backend"
+if [ -z "$JAVA_HOME" ] && [ -d /opt/homebrew/opt/openjdk@21 ]; then
+  export JAVA_HOME=/opt/homebrew/opt/openjdk@21
+fi
+exec ./gradlew -q evaluate --args="$*"

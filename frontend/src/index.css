@@ -227,3 +227,10 @@ td .state { display: inline-flex; align-items: center; gap: 0.4rem; }
 .steps { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .draft { white-space: pre-wrap; margin: 0; padding: 0.75rem; border-radius: 10px; background: var(--bg, #f6f7f9);
   border: 1px solid var(--border, #e3e7ec); }
+
+/* ---------- Labels (R16) ---------- */
+.label-buttons { display: flex; gap: 0.3rem; }
+.label-buttons button { padding: 0.2rem 0.55rem; font-size: 0.8rem; color: var(--muted); }
+.label-buttons .label-good.active { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+.label-buttons .label-bad.active { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+.label-progress { flex: 1; text-align: center; }

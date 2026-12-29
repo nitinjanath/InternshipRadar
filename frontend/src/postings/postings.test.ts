@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { defaultFilters, fetchPostings, pageCount, postingsUrl, scoreClass, sourceKind, timeAgo, type PostingPage } from './postings'
+import {
+  defaultFilters, fetchPostings, labelProgress, nextLabel, pageCount, postingsUrl, scoreClass, sourceKind, timeAgo,
+  type PostingPage,
+} from './postings'
 
 describe('postingsUrl', () => {
   it('leaves default filters out of the URL', () => {
@@ -67,5 +70,25 @@ describe('sourceKind', () => {
     expect(sourceKind('Greenhouse: figma')).toBe('Greenhouse')
     expect(sourceKind('GitHub list: vanshb03/Summer2027-Internships')).toBe('GitHub list')
     expect(sourceKind('Added by hand')).toBe('Added by hand')
+  })
+})
+
+describe('labels', () => {
+  it('toggles: the same label clears, the other switches', () => {
+    expect(nextLabel(null, 'good')).toBe('good')
+    expect(nextLabel('good', 'good')).toBeNull()
+    expect(nextLabel('good', 'bad')).toBe('bad')
+  })
+
+  it('shows progress toward 100 labels', () => {
+    expect(labelProgress({ good: 0, bad: 0 })).toContain('aim for 100')
+    expect(labelProgress({ good: 3, bad: 7 })).toBe('10 labeled (3 good, 7 bad). 90 more to reach 100.')
+    expect(labelProgress({ good: 40, bad: 60 })).toBe('100 labeled (40 good, 60 bad). Enough to compare scorers.')
+  })
+
+  it('puts the labeling options in the URL', () => {
+    const url = postingsUrl(0, 50, { ...defaultFilters, unlabeledOnly: true, sort: 'shuffled' })
+    expect(url).toContain('unlabeledOnly=true')
+    expect(url).toContain('sort=shuffled')
   })
 })

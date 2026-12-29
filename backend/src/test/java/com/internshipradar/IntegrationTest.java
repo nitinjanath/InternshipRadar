@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Import;
                 "radar.fetch.scheduler-enabled=false",
                 "radar.companies-file=src/test/resources/companies-none.yml"
         })
-@Import({TestcontainersConfig.class, TestClockConfig.class, TestMailConfig.class, TestAiConfig.class})
+@Import({TestcontainersConfig.class, TestClockConfig.class, TestMailConfig.class, TestAiConfig.class,
+        TestEmbeddingConfig.class})
 public @interface IntegrationTest {
 }

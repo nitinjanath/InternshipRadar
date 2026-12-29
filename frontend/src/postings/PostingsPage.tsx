@@ -3,7 +3,10 @@ import { fetchHealth, type SourceHealth } from '../health/health'
 import { isNewSince } from '../visits'
 import { trackPosting } from '../applications/applications'
 import AddPostingForm from './AddPostingForm'
-import { defaultFilters, fetchPostings, pageCount, scoreClass, sourceKind, timeAgo, type Filters, type PostingPage } from './postings'
+import {
+  defaultFilters, fetchLabelSummary, fetchPostings, labelProgress, nextLabel, pageCount, scoreClass, setLabel, sourceKind,
+  timeAgo, type Filters, type Label, type LabelSummary, type PostingPage, type PostingSummary,
+} from './postings'
 
 const PAGE_SIZE = 50
 
@@ -16,9 +19,11 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
   const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
+  const [labels, setLabels] = useState<LabelSummary | null>(null)
 
   useEffect(() => {
     fetchHealth().then((h) => setSources(h.sources)).catch(() => setSources([]))
+    fetchLabelSummary().then(setLabels).catch(() => setLabels(null))
   }, [])
 
   useEffect(() => {
@@ -39,6 +44,17 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
     try {
       const app = await trackPosting(postingId)
       setData((d) => d && { ...d, items: d.items.map((p) => (p.id === postingId ? { ...p, applicationStatus: app.status } : p)) })
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  async function label(posting: PostingSummary, clicked: Label) {
+    const next = nextLabel(posting.label, clicked)
+    try {
+      await setLabel(posting.id, next)
+      setData((d) => d && { ...d, items: d.items.map((p) => (p.id === posting.id ? { ...p, label: next } : p)) })
+      setLabels(await fetchLabelSummary())
     } catch (e) {
       setError((e as Error).message)
     }
@@ -92,6 +108,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
           <select value={filters.sort} onChange={(e) => update({ sort: e.target.value as Filters['sort'] })}>
             <option value="score">Best match first</option>
             <option value="newest">Newest first</option>
+            <option value="shuffled">Shuffled (for labeling)</option>
           </select>
         </div>
         <div className="toolbar-options">
@@ -111,11 +128,17 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
               onChange={(e) => update({ internshipsOnly: !e.target.checked })} />
             Include non-internships
           </label>
+          <label title="Hide postings you've already labeled">
+            <input type="checkbox" checked={filters.unlabeledOnly}
+              onChange={(e) => update({ unlabeledOnly: e.target.checked })} />
+            Unlabeled only
+          </label>
         </div>
       </section>
 
       <div className="results-head">
         <span><strong>{data.total.toLocaleString()}</strong> {data.total === 1 ? 'match' : 'matches'}</span>
+        {labels && <span className="muted label-progress">{labelProgress(labels)}</span>}
         {pages > 1 && <span className="muted">Page {page + 1} of {pages}</span>}
       </div>
       {data.items.length === 0 && (
@@ -146,6 +169,12 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
               ) : (
                 <button onClick={() => track(p.id)} title="Add to your applications">Track</button>
               )}
+              <div className="label-buttons" role="group" aria-label="Label this posting">
+                <button className={p.label === 'good' ? 'label-good active' : 'label-good'} aria-pressed={p.label === 'good'}
+                  onClick={() => label(p, 'good')} title="Good fit for me (used to measure ranking)">Good fit</button>
+                <button className={p.label === 'bad' ? 'label-bad active' : 'label-bad'} aria-pressed={p.label === 'bad'}
+                  onClick={() => label(p, 'bad')} title="Bad fit for me (used to measure ranking)">Bad fit</button>
+              </div>
             </div>
           </li>
         ))}

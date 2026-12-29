@@ -280,3 +280,45 @@ data, so text on a job page cannot instruct the model.
 answer 503 and the UI says how to switch it on. Each user gets `AI_DRAFTS_PER_DAY` drafts per UTC day (an
 in-memory counter, so a restart resets it; good enough for a personal app). Only the timing is logged, never the
 resume, question, draft or token (R20). Resume text goes to Anthropic only when you press Draft.
+
+## Slice 6: labels, evaluation, embedding-v2
+
+**Labels measure the ranking; they don't change it.** A label is one row per user and posting (good or bad),
+private and deleted with the account. If labels also nudged scores, the evaluation would be grading the
+scorers on answers they had already been shown.
+
+**A shuffled sort for labeling.** Labeling only the top of keyword-v1's list would give embedding-v2 few
+chances and make keyword-v1 look better than it is. `sort=shuffled` orders postings by a hash of their id and
+the user's id: random-looking, but stable between pages and visits. "Unlabeled only" hides what's done.
+
+**Ties share their places.** Scores are whole numbers, so many postings tie. When a tie crosses the cut-off at
+10 or 20, each tied posting counts for its share of the remaining places (the average over every order of the
+ties) instead of letting the posting id decide. Postings a scorer excluded rank last; closed postings are left
+out, since they have no current score. The random baseline is printed beside the numbers so they mean something.
+
+**The evaluation is a plain Java program run by Gradle.** `scripts/evaluate` runs `EvaluateMain`, which uses
+the app's database settings and spring-jdbc without starting the app. The maths is a separate class with no
+database, tested on hand-checked examples; a seeded integration test checks the printed table (R16).
+
+**Embeddings come from a local Ollama model.** The spec left the provider open; a local model is free and
+keeps the resume on the machine. `nomic-embed-text` (768 numbers per text, 275 MB) is called with Java's HTTP
+client, behind an `EmbeddingProvider` interface, so no new library. Tests use a fake that counts words.
+
+**Posting embeddings are stored; the resume's is not.** Postings are shared, so their embeddings go in
+`posting_embeddings`, with a hash of the text and the model name so a change triggers recomputing. The
+resume embedding is derived from personal data, so it lives only in memory, keyed by a hash, and is recomputed
+after a restart (one call). Only internships are embedded: other postings keep their keyword-v1 score.
+
+**Slow work happens before the transaction, and scorers can step aside.** Scorers got a `prepare` step that
+runs outside the database transaction; embedding-v2 computes embeddings there. If it can't run (switched off,
+or Ollama down) it is skipped for that run and its previous scores stay, so keyword-v1 never waits on it.
+
+**Re-scores take turns.** A re-score deletes and re-inserts a user's rows. Startup and the first fetch now
+overlap (preparing embeddings takes time), and two overlapping re-scores collided on the primary key. Each
+re-score's transaction takes a Postgres advisory lock first, so their writes run one after the other; a test
+runs four at once.
+
+**Blend and stretch.** embedding-v2 = 60% similarity + 40% keyword-v1, so skills, location and graduation
+year still count. On real data the model's resume-to-posting similarities sat between about 0.46 and 0.66,
+so similarity is stretched from 0.50..0.65 to 0..100; the range was set from the spread of scores, not from
+labels. Embedded text is capped at 2,000 characters: longer texts made the first run take about an hour.

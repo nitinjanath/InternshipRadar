@@ -46,3 +46,11 @@ tasks.named('test') {
         events 'passed', 'skipped', 'failed'
     }
 }
+
+// scripts/evaluate runs this: prints ranking quality per scorer version from your labels (R16).
+tasks.register('evaluate', JavaExec) {
+    description = 'Evaluate each scorer version against the labels in the database'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.internshipradar.evaluation.EvaluateMain'
+    workingDir = rootProject.projectDir.parentFile
+}

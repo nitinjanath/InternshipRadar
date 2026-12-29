@@ -48,6 +48,11 @@ radar:
   scoring:
     # Which scorer's results the posting list shows (R16 compares versions).
     active-version: ${SCORER_VERSION:keyword-v1}
+  embedding:
+    # embedding-v2 scorer (R19): "ollama" for a local Ollama server, "none" to switch it off.
+    provider: ${EMBEDDING_PROVIDER:none}
+    ollama-url: ${OLLAMA_URL:http://localhost:11434}
+    model: ${EMBEDDING_MODEL:nomic-embed-text}
   alerts:
     # The sender shown on alert emails.
     from: ${MAIL_FROM:Internship Radar <radar@localhost>}

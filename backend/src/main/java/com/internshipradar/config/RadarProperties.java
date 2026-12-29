@@ -17,10 +17,15 @@ public record RadarProperties(
         boolean cookieSecure,
         Scoring scoring,
         Alerts alerts,
-        Ai ai) {
+        Ai ai,
+        Embedding embedding) {
 
     /** AI drafts for application questions. An empty apiKey switches them off. */
     public record Ai(String apiKey, String baseUrl, String model, int draftsPerDay) {
+    }
+
+    /** Embeddings for the embedding-v2 scorer. provider "none" switches it off; "ollama" uses a local Ollama server. */
+    public record Embedding(String provider, String ollamaUrl, String model) {
     }
 
     public record Alerts(String from, String appUrl, Duration newWithin) {

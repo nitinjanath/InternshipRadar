@@ -3,6 +3,7 @@ package com.internshipradar.scoring;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -16,10 +17,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Scores every visible posting for a user with every scorer and stores the results in matches (R9).
+ * Each scorer is prepared first, outside the transaction; one that can't run (embedding-v2 while Ollama
+ * is off) is skipped and keeps its earlier results, so the other scorers are never held up.
  * Runs when a user saves their profile and after every fetch run. Postings excluded by hard filters
  * get no match row, so they don't appear in that user's list (R10).
  */
@@ -31,30 +34,35 @@ public class MatchService {
 
     private final JdbcClient jdbc;
     private final JdbcTemplate jdbcTemplate;
+    private final TransactionTemplate tx;
     private final ProfileStore profiles;
     private final List<Scorer> scorers;
     private final Clock clock;
 
-    public MatchService(JdbcClient jdbc, JdbcTemplate jdbcTemplate, ProfileStore profiles, List<Scorer> scorers,
-                        Clock clock) {
+    public MatchService(JdbcClient jdbc, JdbcTemplate jdbcTemplate, TransactionTemplate tx, ProfileStore profiles,
+                        List<Scorer> scorers, Clock clock) {
         this.jdbc = jdbc;
         this.jdbcTemplate = jdbcTemplate;
+        this.tx = tx;
         this.profiles = profiles;
         this.scorers = scorers;
         this.clock = clock;
     }
 
-    @Transactional
     public void rescoreUser(long userId) {
         var profile = profiles.find(userId);
         if (profile.isEmpty()) {
             jdbc.sql("DELETE FROM matches WHERE user_id = :user").param("user", userId).update();
             return;
         }
-        rescore(userId, profile.get(), loadVisiblePostings());
+        List<Posting> postings = loadVisiblePostings();
+        List<Scorer> ready = prepared(postings, List.of(profile.get()));
+        tx.executeWithoutResult(status -> {
+            lockMatches();
+            rescore(userId, profile.get(), postings, ready);
+        });
     }
 
-    @Transactional
     public void rescoreAll() {
         Map<Long, Profile> all = profiles.findAll();
         if (all.isEmpty()) {
@@ -62,39 +70,65 @@ public class MatchService {
         }
         long start = System.nanoTime();
         List<Posting> postings = loadVisiblePostings();
-        all.forEach((userId, profile) -> rescore(userId, profile, postings));
-        log.info("Re-scored {} postings for {} users in {} ms", postings.size(), all.size(),
-                (System.nanoTime() - start) / 1_000_000);
+        List<Scorer> ready = prepared(postings, all.values());
+        tx.executeWithoutResult(status -> {
+            lockMatches();
+            all.forEach((userId, profile) -> rescore(userId, profile, postings, ready));
+        });
+        log.info("Re-scored {} postings for {} users with {} in {} ms", postings.size(), all.size(),
+                ready.stream().map(Scorer::version).toList(), (System.nanoTime() - start) / 1_000_000);
     }
 
     /**
      * Score one posting for every user, e.g. right after it was added by hand, without re-scoring
      * everything else. If the posting isn't visible (closed or a duplicate), its matches are just removed.
      */
-    @Transactional
     public void rescorePosting(long postingId) {
-        jdbc.sql("DELETE FROM matches WHERE posting_id = :posting").param("posting", postingId).update();
         List<Posting> posting = loadVisiblePostings(postingId);
-        if (posting.isEmpty()) {
-            return;
-        }
-        Instant now = clock.instant();
-        List<Object[]> rows = new ArrayList<>();
-        profiles.findAll().forEach((userId, profile) -> {
-            for (Scorer scorer : scorers) {
-                ScoreResult result = scorer.score(profile, posting.get(0));
-                if (!result.excluded()) {
-                    rows.add(new Object[] {userId, postingId, scorer.version(), result.score(),
-                            toJson(result.reasons()), Db.ts(now)});
-                }
+        Map<Long, Profile> all = profiles.findAll();
+        List<Scorer> ready = posting.isEmpty() ? List.of() : prepared(posting, all.values());
+        tx.executeWithoutResult(status -> {
+            lockMatches();
+            // Remove old rows only for scorers that will write new ones, so a paused scorer keeps its result.
+            for (Scorer scorer : posting.isEmpty() ? scorers : ready) {
+                jdbc.sql("DELETE FROM matches WHERE posting_id = :posting AND scorer_version = :version")
+                        .param("posting", postingId).param("version", scorer.version()).update();
             }
+            if (posting.isEmpty()) {
+                return;
+            }
+            Instant now = clock.instant();
+            List<Object[]> rows = new ArrayList<>();
+            all.forEach((userId, profile) -> {
+                for (Scorer scorer : ready) {
+                    ScoreResult result = scorer.score(profile, posting.get(0));
+                    if (!result.excluded()) {
+                        rows.add(new Object[] {userId, postingId, scorer.version(), result.score(),
+                                toJson(result.reasons()), Db.ts(now)});
+                    }
+                }
+            });
+            insertMatches(rows);
         });
-        insertMatches(rows);
     }
 
-    private void rescore(long userId, Profile profile, List<Posting> postings) {
+    /**
+     * Re-scores replace rows (delete, then insert), so two running at once (startup and the first fetch,
+     * or a profile save during a fetch) would collide. This Postgres lock, held until the transaction ends,
+     * makes their writes take turns. Scoring itself is quick; the slow preparation happens before the lock.
+     */
+    private void lockMatches() {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext('internship-radar:matches'))").query().singleRow();
+    }
+
+    /** The scorers that can run now. Slow preparation (like computing embeddings) happens here, outside the transaction. */
+    private List<Scorer> prepared(List<Posting> postings, Collection<Profile> forProfiles) {
+        return scorers.stream().filter(scorer -> scorer.prepare(postings, forProfiles)).toList();
+    }
+
+    private void rescore(long userId, Profile profile, List<Posting> postings, List<Scorer> ready) {
         Instant now = clock.instant();
-        for (Scorer scorer : scorers) {
+        for (Scorer scorer : ready) {
             List<Object[]> rows = new ArrayList<>();
             for (Posting posting : postings) {
                 ScoreResult result = scorer.score(profile, posting);
@@ -126,14 +160,14 @@ public class MatchService {
     /** All visible postings, or just the one with this id (if it is visible). */
     private List<Posting> loadVisiblePostings(Long onlyId) {
         return jdbc.sql("""
-                SELECT p.id, c.name AS company, p.title, p.location, p.description_text
+                SELECT p.id, c.name AS company, p.title, p.location, p.description_text, p.is_internship
                 FROM visible_postings p JOIN companies c ON c.id = p.company_id
                 WHERE CAST(:onlyId AS BIGINT) IS NULL OR p.id = :onlyId
                 ORDER BY p.id
                 """)
                 .param("onlyId", onlyId)
                 .query((rs, n) -> new Posting(rs.getLong("id"), rs.getString("company"), rs.getString("title"),
-                        rs.getString("location"), rs.getString("description_text")))
+                        rs.getString("location"), rs.getString("description_text"), rs.getBoolean("is_internship")))
                 .list();
     }
 

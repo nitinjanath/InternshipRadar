@@ -15,7 +15,11 @@ export interface PostingSummary {
   score: number
   reasons: string[]
   applicationStatus: string | null
+  label: Label | null
 }
+
+/** Your judgment of a posting (R16). Labels don't change the ranking; they measure it. */
+export type Label = 'good' | 'bad'
 
 export interface PostingPage {
   items: PostingSummary[]
@@ -32,7 +36,8 @@ export interface Filters {
   location: string
   source: string
   newSince: string | null
-  sort: 'score' | 'newest'
+  unlabeledOnly: boolean
+  sort: 'score' | 'newest' | 'shuffled'
 }
 
 export const defaultFilters: Filters = {
@@ -42,6 +47,7 @@ export const defaultFilters: Filters = {
   location: '',
   source: '',
   newSince: null,
+  unlabeledOnly: false,
   sort: 'score',
 }
 
@@ -54,6 +60,7 @@ export function postingsUrl(page: number, size: number, filters: Filters = defau
   if (filters.location.trim()) params.set('location', filters.location.trim())
   if (filters.source) params.set('source', filters.source)
   if (filters.newSince) params.set('newSince', filters.newSince)
+  if (filters.unlabeledOnly) params.set('unlabeledOnly', 'true')
   if (filters.sort !== 'score') params.set('sort', filters.sort)
   return `/api/postings?${params}`
 }
@@ -88,4 +95,30 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
 /** "Greenhouse: figma" → "Greenhouse", "GitHub list: owner/repo" → "GitHub list"; the full name goes in a tooltip. */
 export function sourceKind(sourceName: string): string {
   return sourceName.split(':')[0].trim()
+}
+
+/** Set a label, or clear it with null. */
+export const setLabel = (postingId: number, label: Label | null) =>
+  label === null
+    ? api<void>(`/api/labels/${postingId}`, { method: 'DELETE' })
+    : api<void>(`/api/labels/${postingId}`, { method: 'PUT', body: JSON.stringify({ label }) })
+
+export interface LabelSummary {
+  good: number
+  bad: number
+}
+
+export const fetchLabelSummary = () => api<LabelSummary>('/api/labels/summary')
+
+/** Clicking the label a posting already has clears it; clicking the other one switches. */
+export function nextLabel(current: Label | null, clicked: Label): Label | null {
+  return current === clicked ? null : clicked
+}
+
+/** The counter shown above the list. The spec asks for 100 labels before comparing scorers. */
+export function labelProgress(summary: LabelSummary, goal = 100): string {
+  const total = summary.good + summary.bad
+  if (total === 0) return `Label postings Good fit or Bad fit to measure ranking (aim for ${goal}).`
+  const base = `${total} labeled (${summary.good} good, ${summary.bad} bad)`
+  return total >= goal ? `${base}. Enough to compare scorers.` : `${base}. ${goal - total} more to reach ${goal}.`
 }

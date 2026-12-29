@@ -27,7 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
  * filters, with the active scorer's score and reasons. Optional filters: company, location, source,
  * minScore, newSince (only postings first seen after this time), internshipsOnly (default true).
  * Each posting also carries the user's application status for it, if they track it.
- * sort=score (default, best first) or sort=newest.
+ * unlabeledOnly hides postings the user has labeled good or bad fit (R16).
+ * sort=score (default, best first), sort=newest, or sort=shuffled: a fixed random order for labeling, so
+ * the labeled sample isn't picked by one scorer's ranking (which would make the comparison unfair).
  */
 @RestController
 public class PostingController {
@@ -35,7 +37,7 @@ public class PostingController {
     public record PostingSummary(long id, String company, String title, String location, String url,
                                  String sourceId, String source, boolean internship, Instant postedAt,
                                  Instant firstSeenAt, int score, List<String> reasons,
-                                 String applicationStatus) {
+                                 String applicationStatus, String label) {
     }
 
     /** hasProfile is false until the user saves a profile; the UI then asks them to fill it in. */
@@ -53,12 +55,14 @@ public class PostingController {
             JOIN companies c ON c.id = p.company_id
             JOIN sources s ON s.id = p.source_id
             LEFT JOIN applications a ON a.posting_id = p.id AND a.user_id = :user
+            LEFT JOIN labels l ON l.posting_id = p.id AND l.user_id = :user
             WHERE (p.is_internship OR NOT :internshipsOnly)
               AND m.score >= :minScore
               AND (:company = '' OR c.name ILIKE :companyLike ESCAPE '\\')
               AND (:location = '' OR p.location ILIKE :locationLike ESCAPE '\\')
               AND (:source = '' OR p.source_id = :source)
               AND (CAST(:newSince AS timestamptz) IS NULL OR p.first_seen_at > CAST(:newSince AS timestamptz))
+              AND (NOT :unlabeledOnly OR l.label IS NULL)
             """;
 
     private final JdbcClient jdbc;
@@ -81,18 +85,22 @@ public class PostingController {
                      @RequestParam(defaultValue = "") String location,
                      @RequestParam(defaultValue = "") String source,
                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant newSince,
-                     @RequestParam(defaultValue = "score") @Pattern(regexp = "score|newest") String sort) {
-        // ORDER BY can't be a query parameter, so it's picked from two fixed strings, never built from input.
-        String orderBy = sort.equals("newest")
-                ? "COALESCE(p.posted_at, p.first_seen_at) DESC, p.id DESC"
-                : "m.score DESC, COALESCE(p.posted_at, p.first_seen_at) DESC, p.id DESC";
+                     @RequestParam(defaultValue = "false") boolean unlabeledOnly,
+                     @RequestParam(defaultValue = "score") @Pattern(regexp = "score|newest|shuffled") String sort) {
+        // ORDER BY can't be a query parameter, so it's picked from fixed strings, never built from input.
+        String orderBy = switch (sort) {
+            case "newest" -> "COALESCE(p.posted_at, p.first_seen_at) DESC, p.id DESC";
+            // Hashing the ids gives an order that looks random but stays the same between pages and visits.
+            case "shuffled" -> "md5(p.id::text || ':' || :user), p.id";
+            default -> "m.score DESC, COALESCE(p.posted_at, p.first_seen_at) DESC, p.id DESC";
+        };
 
         List<PostingSummary> items = bind(jdbc.sql("""
                 SELECT p.id, c.name AS company, p.title, p.location, p.url, p.source_id, s.name AS source,
                        p.is_internship, p.posted_at, p.first_seen_at, m.score, m.reasons::text AS reasons,
-                       a.status AS application_status
+                       a.status AS application_status, l.label
                 """ + FROM_AND_WHERE + " ORDER BY " + orderBy + " LIMIT :limit OFFSET :offset"),
-                user, internshipsOnly, minScore, company, location, source, newSince)
+                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly)
                 .param("limit", size)
                 .param("offset", (long) page * size)
                 .query((rs, n) -> new PostingSummary(
@@ -108,10 +116,11 @@ public class PostingController {
                         Db.instant(rs, "first_seen_at"),
                         rs.getInt("score"),
                         parseReasons(rs.getString("reasons")),
-                        rs.getString("application_status")))
+                        rs.getString("application_status"),
+                        rs.getString("label")))
                 .list();
         long total = bind(jdbc.sql("SELECT count(*) " + FROM_AND_WHERE),
-                user, internshipsOnly, minScore, company, location, source, newSince)
+                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly)
                 .query(Long.class)
                 .single();
         return new Page(items, page, size, total, profiles.find(user.id()).isPresent());
@@ -119,8 +128,9 @@ public class PostingController {
 
     private JdbcClient.StatementSpec bind(JdbcClient.StatementSpec spec, CurrentUser user, boolean internshipsOnly,
                                           int minScore, String company, String location, String source,
-                                          Instant newSince) {
+                                          Instant newSince, boolean unlabeledOnly) {
         return spec
+                .param("unlabeledOnly", unlabeledOnly)
                 .param("user", user.id())
                 .param("version", scorerVersion)
                 .param("internshipsOnly", internshipsOnly)

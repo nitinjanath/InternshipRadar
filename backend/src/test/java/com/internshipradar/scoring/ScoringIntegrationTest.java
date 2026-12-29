@@ -95,4 +95,36 @@ class ScoringIntegrationTest {
     private List<Integer> scores() {
         return page().items().stream().map(PostingController.PostingSummary::score).toList();
     }
+
+    @Test
+    void reScoresRunningAtTheSameTimeDontCollide() throws Exception {
+        List<com.internshipradar.ingest.RawPosting> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 300; i++) {
+            many.add(com.internshipradar.ingest.FakeSource.posting("c" + i, "Company " + i, "Java Intern " + i));
+        }
+        ingest.run(new FakeSource("fake:many", many), true);
+        TestApi api = new TestApi(http);
+        for (String email : List.of("c1@example.com", "c2@example.com", "c3@example.com")) {
+            api.saveProfile(api.register(email), new Profile("Java", List.of("Java"), List.of(), null, null,
+                    List.of(), List.of(), 70, 10));
+        }
+        long expected = jdbc.sql("SELECT count(*) FROM matches").query(Long.class).single();
+
+        // Like startup and the first fetch: several full re-scores at once.
+        var start = new java.util.concurrent.CyclicBarrier(4);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        List<java.util.concurrent.Future<?>> runs = new java.util.ArrayList<>();
+        for (int t = 0; t < 4; t++) {
+            runs.add(pool.submit(() -> {
+                start.await();
+                matches.rescoreAll();
+                return null;
+            }));
+        }
+        for (var run : runs) {
+            run.get(); // throws if a re-score failed, e.g. with a duplicate key
+        }
+        pool.shutdown();
+        assertThat(jdbc.sql("SELECT count(*) FROM matches").query(Long.class).single()).isEqualTo(expected);
+    }
 }

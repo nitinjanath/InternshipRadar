@@ -52,7 +52,7 @@ class ClaudeAnswerDrafterTest {
 
     ClaudeAnswerDrafter drafter(String key) {
         return new ClaudeAnswerDrafter(new RadarProperties(null, null, null, null, false, null, null,
-                new RadarProperties.Ai(key, baseUrl + "/", "claude-opus-5-5", 30)));
+                new RadarProperties.Ai(key, baseUrl + "/", "claude-opus-5-5", 30), null));
     }
 
     @Test
