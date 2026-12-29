@@ -38,6 +38,10 @@ services:
       SMTP_PORT: 1025
       MAIL_FROM: ${MAIL_FROM:-Internship Radar <radar@localhost>}
       APP_URL: ${APP_URL:-http://localhost:8080}
+      # AI drafts for the autofill extension; off while the key is empty.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-claude-opus-5-5}
+      AI_DRAFTS_PER_DAY: ${AI_DRAFTS_PER_DAY:-30}
       COMPANIES_FILE: /app/config/companies.yml
       USER_AGENT: ${USER_AGENT:-InternshipRadar/0.1 (personal internship search tool)}
     volumes:

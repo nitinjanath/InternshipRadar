@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from './api'
 import ApplicationsPage from './applications/ApplicationsPage'
+import AutofillPage from './autofill/AutofillPage'
 import LoginPage from './auth/LoginPage'
 import Logo from './Logo'
 import { logout, me, type Me } from './auth/auth'
@@ -9,12 +10,13 @@ import PostingsPage from './postings/PostingsPage'
 import ProfilePage from './profile/ProfilePage'
 import { rememberVisit } from './visits'
 
-type Tab = 'postings' | 'applications' | 'profile' | 'health'
+type Tab = 'postings' | 'applications' | 'profile' | 'autofill' | 'health'
 
 const TAB_LABELS: Record<Tab, string> = {
   postings: 'Postings',
   applications: 'Applications',
   profile: 'Profile',
+  autofill: 'Autofill',
   health: 'Sources',
 }
 
@@ -62,6 +64,7 @@ export default function App() {
         )}
         {tab === 'applications' && <ApplicationsPage onFindPostings={() => setTab('postings')} />}
         {tab === 'profile' && <ProfilePage onSaved={() => setListVersion((v) => v + 1)} />}
+        {tab === 'autofill' && <AutofillPage />}
         {tab === 'health' && <HealthPage />}
       </main>
     </>

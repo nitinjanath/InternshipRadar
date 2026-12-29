@@ -217,3 +217,13 @@ td .state { display: inline-flex; align-items: center; gap: 0.4rem; }
   .profile-grid { grid-template-columns: 1fr; }
   .profile-grid .resume textarea { min-height: 12rem; }
 }
+
+/* ---------- Autofill tab ---------- */
+.row-buttons { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.token-box { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.75rem; border-radius: 10px;
+  background: var(--accent-soft, #e6f4f2); border: 1px solid var(--border, #e3e7ec); }
+.token-box code { word-break: break-all; font-size: 0.85rem; }
+.token-box button { align-self: flex-start; }
+.steps { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.draft { white-space: pre-wrap; margin: 0; padding: 0.75rem; border-radius: 10px; background: var(--bg, #f6f7f9);
+  border: 1px solid var(--border, #e3e7ec); }

@@ -243,3 +243,40 @@ is no new dependency and the whole look can be changed in one place. A media que
 
 **Alert settings are now on the Profile page.** The threshold and daily limit were stored with the profile but had
 no inputs, so they could only stay at 70 and 10. They now have a slider and a number box under "Email alerts".
+
+## Autofill (Chrome extension and AI drafts)
+
+**A Chrome extension, because forms live on other sites.** The app cannot reach into a Greenhouse or Lever page,
+but a content script can. It is plain JavaScript with no build step, loaded unpacked, so every line is readable;
+the matching rules live in `extension/fields.js` as pure functions with `node --test` tests built from labels on
+real forms.
+
+**It never submits, and never overwrites.** The spec allows drafting but not applying automatically, so the
+extension only types into fields, picks options, and outlines what it changed; it never presses the form's
+buttons. Fields that already hold a value are skipped, so running it twice is harmless and your own edits win.
+
+**Some questions are always left to you.** Demographic questions (gender, race, veteran, disability, pronouns)
+and "how did you hear about us" are never filled or drafted: the answers are personal and voluntary, and a wrong
+guess would be worse than a blank. Yes/no questions on work authorization and sponsorship are filled only if you
+answered them on the Autofill page.
+
+**Dropdowns are pressed like a real mouse.** Greenhouse's dropdowns ignored a lone `mousedown` or arrow key, so
+the extension sends the full pointer and mouse sequence. Lever hides its radio buttons and draws its own, so
+visibility is checked on the label. Both were found by running the extension against live forms.
+
+**The extension has its own token, which opens only two endpoints.** The session cookie is SameSite=Strict and
+should not leave the app, so the options page takes a separate token (`irx_…`, stored only as a SHA-256 hash, one
+per user). The filter accepts it only under `/api/autofill/extension/`, so a leaked token can read your form
+details and ask for drafts, nothing more. Making a new token or pressing Disconnect cancels the old one. Only the
+background worker holds the token and calls the API; job sites never see it.
+
+**AI drafts call the Claude API over plain Java HTTP.** One `POST /v1/messages` with `java.net.http` needs no new
+dependency. The model is `claude-opus-5-5` at medium effort, with Anthropic's server-side fallback switched on so
+a declined request is retried on another model instead of failing. The system prompt says to use only facts from
+the resume and write `[placeholders]` otherwise, and the job page and question are wrapped in tags and marked as
+data, so text on a job page cannot instruct the model.
+
+**Drafting is off without a key, capped per day, and never logged.** With `ANTHROPIC_API_KEY` empty the endpoints
+answer 503 and the UI says how to switch it on. Each user gets `AI_DRAFTS_PER_DAY` drafts per UTC day (an
+in-memory counter, so a restart resets it; good enough for a personal app). Only the timing is logged, never the
+resume, question, draft or token (R20). Resume text goes to Anthropic only when you press Draft.

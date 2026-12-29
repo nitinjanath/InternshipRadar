@@ -52,6 +52,10 @@ public class TestApi {
         return http.exchange(path, HttpMethod.POST, json(session, body), type);
     }
 
+    public ResponseEntity<String> delete(Session session, String path) {
+        return http.exchange(path, HttpMethod.DELETE, json(session, null), String.class);
+    }
+
     public Profile saveProfile(Session session, Profile profile) {
         ResponseEntity<Profile> response = put(session, "/api/profile", profile, Profile.class);
         if (!response.getStatusCode().is2xxSuccessful()) {

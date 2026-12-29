@@ -1,5 +1,6 @@
 package com.internshipradar.auth;
 
+import com.internshipradar.autofill.ExtensionTokenStore;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -24,7 +25,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionStore sessions) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionStore sessions, ExtensionTokenStore extensionTokens)
+            throws Exception {
         http
                 // CSRF tokens aren't needed: the session cookie is SameSite=Strict, so other sites can't use it.
                 .csrf(csrf -> csrf.disable())
@@ -40,7 +42,7 @@ public class SecurityConfig {
                         .anyRequest().permitAll())
                 // Not logged in → plain 401, which the React app turns into the login screen.
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .addFilterBefore(new SessionTokenFilter(sessions), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new SessionTokenFilter(sessions, extensionTokens), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 }

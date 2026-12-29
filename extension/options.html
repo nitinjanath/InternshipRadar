@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Internship Radar Autofill</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; color: #1c2430; max-width: 520px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.3rem; }
+    label { display: block; font-weight: 600; margin: 1rem 0 0.3rem; }
+    input { width: 100%; box-sizing: border-box; padding: 0.5rem; border: 1px solid #d0d5dd; border-radius: 8px; font: inherit; }
+    button { margin-top: 1rem; background: #0f766e; color: #fff; border: none; border-radius: 8px; padding: 0.55rem 1rem; font-weight: 600; cursor: pointer; }
+    #status { margin-top: 1rem; white-space: pre-line; }
+    .muted { color: #667085; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Internship Radar Autofill</h1>
+  <p class="muted">Connect the extension to your Internship Radar. In the app, open <strong>Autofill</strong> and press
+    <strong>Connect the extension</strong> to get a token, then paste it here.</p>
+  <label for="server">Internship Radar address</label>
+  <input id="server" placeholder="http://localhost:8080">
+  <label for="token">Extension token</label>
+  <input id="token" type="password" placeholder="irx_…" autocomplete="off">
+  <button id="save">Save and test</button>
+  <div id="status"></div>
+  <script src="options.js"></script>
+</body>
+</html>

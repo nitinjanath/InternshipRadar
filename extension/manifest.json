@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Internship Radar Autofill",
+  "version": "0.1.0",
+  "description": "Fills internship application forms from your Internship Radar details and drafts written answers. You review and submit.",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Internship Radar: show the autofill panel on this page" },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://job-boards.greenhouse.io/*",
+        "https://boards.greenhouse.io/*",
+        "https://jobs.lever.co/*"
+      ],
+      "js": ["fields.js", "content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

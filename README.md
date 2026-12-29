@@ -8,6 +8,7 @@ emails you about strong matches, and tracks your applications. Built one slice a
 lists in `config/companies.yml`, and you can add any posting by hand. It recognises internships, hides closed
 postings and cross-source duplicates, ranks what's left for each user with reasons, emails new strong matches
 (at most a daily limit, never the same posting twice), and tracks applications with a funnel summary.
+A Chrome extension fills application forms from your details and can draft written answers; you always submit.
 
 ## Run it with Docker
 
@@ -40,6 +41,32 @@ miss: paste its URL, company and title, and ideally the description so it can be
 counted per UTC day; 0 turns alerts off). Each posting is emailed at most once, ever. Locally the emails land in
 Mailpit at http://localhost:8025. Your profile is
 only visible to your account and is never written to the logs.
+
+## Autofill applications (Chrome extension)
+
+The `extension/` folder is a Chrome extension that fills Greenhouse and Lever application forms with your
+details and lists the written questions, each with a **Draft** button. It never presses Submit or any other
+button of the form: you read every field, attach your resume file, and submit yourself.
+
+1. In the app open **Autofill**, fill in your application details and save.
+2. Press **Connect the extension** and copy the token (shown once).
+3. In Chrome open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and pick `extension/`.
+4. Open the extension's **Options**, paste the token, keep `http://localhost:8080` (or your server's address),
+   and press **Save and test**.
+5. Open a job application on `job-boards.greenhouse.io` or `jobs.lever.co`: a panel appears at the bottom right.
+   Press **Fill my details**. On other sites, click the extension's toolbar icon to add the panel.
+
+What it fills: name, email, phone, city, LinkedIn/GitHub/website, school, major, GPA, graduation year, degree,
+and yes/no questions about work authorization and visa sponsorship. Fields that already have something in them
+are left alone. Questions about gender, race, ethnicity, veteran status, disability or how you heard about the
+job are never filled or drafted.
+
+**AI drafts** use Claude through the Anthropic API. Set `ANTHROPIC_API_KEY` (from
+https://console.anthropic.com) before starting the app; without it everything else works and drafting says it is
+off. Pressing **Draft** sends your resume text, the question and the job description to Anthropic; nothing is
+sent otherwise. Drafts stick to facts in your resume and put `[placeholders]` where they'd need something it
+doesn't say. Each user gets `AI_DRAFTS_PER_DAY` drafts a day (default 30). The token only opens the two
+extension endpoints, so a leaked token cannot read or change your profile; **Disconnect** cancels it.
 
 ## Choose which companies and lists to watch
 
@@ -79,6 +106,7 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 backend/    Spring Boot API (Java 21), Flyway migrations in src/main/resources/db/migration
 frontend/   React + TypeScript (Vite)
+extension/  Chrome extension for autofill (plain JavaScript, no build step)
 config/     companies.yml: which company job boards to watch (you maintain it)
 docs/       decisions.md: one short entry per design choice
 ```

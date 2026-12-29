@@ -66,7 +66,7 @@ public class SessionStore {
         jdbc.sql("DELETE FROM sessions WHERE token_hash = :hash").param("hash", hash(token)).update();
     }
 
-    static String hash(String token) {
+    public static String hash(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

@@ -16,7 +16,12 @@ public record RadarProperties(
         Duration staleAfter,
         boolean cookieSecure,
         Scoring scoring,
-        Alerts alerts) {
+        Alerts alerts,
+        Ai ai) {
+
+    /** AI drafts for application questions. An empty apiKey switches them off. */
+    public record Ai(String apiKey, String baseUrl, String model, int draftsPerDay) {
+    }
 
     public record Alerts(String from, String appUrl, Duration newWithin) {
     }
