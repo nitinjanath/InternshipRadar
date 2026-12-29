@@ -15,7 +15,11 @@ public record RadarProperties(
         Fetch fetch,
         Duration staleAfter,
         boolean cookieSecure,
-        Scoring scoring) {
+        Scoring scoring,
+        Alerts alerts) {
+
+    public record Alerts(String from, String appUrl, Duration newWithin) {
+    }
 
     public record Scoring(String activeVersion) {
     }

@@ -79,3 +79,6 @@ button.primary { background: #1f883d; color: #ffffff; border-color: #1f883d; ali
 .app-fields { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .app-fields label, .notes { font-weight: normal; font-size: 0.9rem; }
 .due-tag { background: #ffebe9; color: #cf222e; }
+
+.add-posting { display: grid; gap: 0.5rem; max-width: 36rem; margin-bottom: 1rem; }
+.add-posting h3 { margin: 0; }

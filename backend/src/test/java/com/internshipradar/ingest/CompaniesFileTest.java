@@ -14,13 +14,17 @@ class CompaniesFileTest {
     @TempDir Path dir;
 
     @Test
-    void readsTokensAndDisabledIds() throws IOException {
+    void readsTokensReposAndDisabledIds() throws IOException {
         Path file = dir.resolve("companies.yml");
         Files.writeString(file, """
                 greenhouse:
                   - Asana
                   - databricks
                   - "../../etc/passwd"
+                github_lists:
+                  - vanshb03/Summer2027-Internships
+                  - "not a repo"
+                  - "../etc"
                 disabled:
                   - greenhouse:databricks
                 """);
@@ -28,6 +32,7 @@ class CompaniesFileTest {
         CompaniesFile companies = CompaniesFile.load(file);
 
         assertThat(companies.greenhouseTokens()).containsExactly("asana", "databricks");
+        assertThat(companies.githubLists()).containsExactly("vanshb03/Summer2027-Internships");
         assertThat(companies.disabledSourceIds()).containsExactly("greenhouse:databricks");
     }
 

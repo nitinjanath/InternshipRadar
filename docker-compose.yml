@@ -36,6 +36,8 @@ services:
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-radar}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
+      MAIL_FROM: ${MAIL_FROM:-Internship Radar <radar@localhost>}
+      APP_URL: ${APP_URL:-http://localhost:8080}
       COMPANIES_FILE: /app/config/companies.yml
       USER_AGENT: ${USER_AGENT:-InternshipRadar/0.1 (personal internship search tool)}
     volumes:

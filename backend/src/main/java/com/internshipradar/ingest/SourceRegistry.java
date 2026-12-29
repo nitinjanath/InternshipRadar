@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.internshipradar.config.RadarProperties;
+import com.internshipradar.ingest.github.GitHubListSource;
 import com.internshipradar.ingest.greenhouse.GreenhouseSource;
 import org.springframework.stereotype.Component;
 
@@ -32,6 +33,10 @@ public class SourceRegistry {
         List<Entry> entries = new ArrayList<>();
         for (String token : companies.greenhouseTokens()) {
             PostingSource source = new GreenhouseSource(token, http);
+            entries.add(new Entry(source, !companies.disabledSourceIds().contains(source.id())));
+        }
+        for (String repo : companies.githubLists()) {
+            PostingSource source = new GitHubListSource(repo, http);
             entries.add(new Entry(source, !companies.disabledSourceIds().contains(source.id())));
         }
         return entries;

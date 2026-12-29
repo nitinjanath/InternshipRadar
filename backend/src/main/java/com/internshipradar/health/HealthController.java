@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.internshipradar.config.RadarProperties;
 import com.internshipradar.ingest.Db;
+import com.internshipradar.postings.ManualPostingController;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * GET /api/health: is the app up, can it reach the database, and how fresh is each source.
  * A source is "stale" when it is enabled but hasn't succeeded within radar.stale-after (R17).
+ * For the manual source, last_success_at is simply when a posting was last added by hand.
  */
 @RestController
 public class HealthController {
@@ -46,7 +48,10 @@ public class HealthController {
                     .query((rs, n) -> {
                         Instant lastSuccess = Db.instant(rs, "last_success_at");
                         boolean enabled = rs.getBoolean("enabled");
-                        boolean stale = enabled && (lastSuccess == null || lastSuccess.isBefore(staleBefore));
+                        // The manual-add source never fetches, so it can't go stale.
+                        boolean scheduled = !ManualPostingController.SOURCE_ID.equals(rs.getString("id"));
+                        boolean stale = enabled && scheduled
+                                && (lastSuccess == null || lastSuccess.isBefore(staleBefore));
                         return new SourceHealth(rs.getString("id"), rs.getString("name"), enabled, lastSuccess,
                                 rs.getInt("consecutive_failures"), Db.instant(rs, "next_attempt_at"), stale,
                                 rs.getString("last_error"));

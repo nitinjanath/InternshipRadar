@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { fetchHealth, type SourceHealth } from '../health/health'
 import { isNewSince } from '../visits'
 import { trackPosting } from '../applications/applications'
+import AddPostingForm from './AddPostingForm'
 import { defaultFilters, fetchPostings, pageCount, scoreClass, timeAgo, type Filters, type PostingPage } from './postings'
 
 const PAGE_SIZE = 50
@@ -12,6 +13,9 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
   const [data, setData] = useState<PostingPage | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sources, setSources] = useState<SourceHealth[]>([])
+  const [adding, setAdding] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     fetchHealth().then((h) => setSources(h.sources)).catch(() => setSources([]))
@@ -29,7 +33,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
       cancelled = true
       clearTimeout(timer)
     }
-  }, [page, filters])
+  }, [page, filters, reload])
 
   async function track(postingId: number) {
     try {
@@ -57,8 +61,21 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
   }
 
   const pages = pageCount(data)
+  const added = (message: string) => {
+    setAdding(false)
+    setNotice(message)
+    setReload((n) => n + 1)
+  }
   return (
     <>
+      {adding ? (
+        <AddPostingForm onAdded={added} onCancel={() => setAdding(false)} />
+      ) : (
+        <p>
+          <button onClick={() => (setAdding(true), setNotice(null))}>+ Add a posting by hand</button>
+          {notice && <span className="muted"> {notice}</span>}
+        </p>
+      )}
       <div className="filters">
         <input placeholder="Company" value={filters.company} onChange={(e) => update({ company: e.target.value })} />
         <input placeholder="Location" value={filters.location} onChange={(e) => update({ location: e.target.value })} />

@@ -13,6 +13,18 @@ spring:
     serialization:
       write-dates-as-timestamps: false
     time-zone: UTC
+  # Outgoing email for alerts (R14). Locally this is Mailpit (http://localhost:8025 shows what was sent).
+  # In production point these at a real SMTP provider; leave username/password empty when none is needed.
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
 
 server:
   port: ${PORT:8080}
@@ -36,3 +48,10 @@ radar:
   scoring:
     # Which scorer's results the posting list shows (R16 compares versions).
     active-version: ${SCORER_VERSION:keyword-v1}
+  alerts:
+    # The sender shown on alert emails.
+    from: ${MAIL_FROM:Internship Radar <radar@localhost>}
+    # Link to the app put at the bottom of each email.
+    app-url: ${APP_URL:http://localhost:8080}
+    # Only postings first seen this recently are alerted, so a new profile doesn't email old postings.
+    new-within: ${ALERT_NEW_WITHIN:P3D}

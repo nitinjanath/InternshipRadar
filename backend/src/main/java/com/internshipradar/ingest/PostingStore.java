@@ -41,12 +41,24 @@ public class PostingStore {
         for (RawPosting p : postings) {
             long companyId = companyIds.computeIfAbsent(Text.normalizeCompany(p.company()),
                     normalized -> companyId(p.company(), normalized));
-            if (upsert(sourceId, companyId, p, now)) {
+            boolean internship = InternshipClassifier.isInternship(p.title(), p.descriptionText());
+            if (upsert(sourceId, companyId, p, now, internship).inserted()) {
                 inserted++;
             }
         }
         int closed = markMissing(sourceId, now);
         return new IngestCounts(postings.size(), inserted, postings.size() - inserted, closed);
+    }
+
+    /**
+     * Save one posting a user added by hand. It counts as an internship whatever its title says (the user
+     * added it on purpose), and it is never closed by missed fetches because the manual source never fetches.
+     * Adding the same URL again updates the existing posting. Returns the posting's id.
+     */
+    @Transactional
+    public long saveManual(String sourceId, RawPosting p, Instant now) {
+        long companyId = companyId(p.company(), Text.normalizeCompany(p.company()));
+        return upsert(sourceId, companyId, p, now, true).id();
     }
 
     /**
@@ -83,8 +95,10 @@ public class PostingStore {
                 .single();
     }
 
-    /** Returns true if the posting was new. */
-    private boolean upsert(String sourceId, long companyId, RawPosting p, Instant now) {
+    private record Upserted(long id, boolean inserted) {
+    }
+
+    private Upserted upsert(String sourceId, long companyId, RawPosting p, Instant now, boolean isInternship) {
         // The UNIQUE (source_id, external_id) constraint is what makes ingest idempotent:
         // a second insert of the same posting turns into an update of the existing row.
         // "xmax = 0" is a PostgreSQL detail: it is true only for a freshly inserted row.
@@ -106,7 +120,7 @@ public class PostingStore {
                     is_internship    = EXCLUDED.is_internship,
                     missed_fetches   = 0,
                     closed_at        = NULL
-                RETURNING (xmax = 0) AS inserted
+                RETURNING id, (xmax = 0) AS inserted
                 """)
                 .param("source", sourceId)
                 .param("externalId", p.externalId())
@@ -118,8 +132,8 @@ public class PostingStore {
                 .param("postedAt", ts(p.postedAt()))
                 .param("now", ts(now))
                 .param("dedupeKey", DedupeKey.of(p.company(), p.title(), p.location()))
-                .param("isInternship", InternshipClassifier.isInternship(p.title(), p.descriptionText()))
-                .query(Boolean.class)
+                .param("isInternship", isInternship)
+                .query((rs, n) -> new Upserted(rs.getLong("id"), rs.getBoolean("inserted")))
                 .single();
     }
 }

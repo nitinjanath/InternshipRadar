@@ -67,6 +67,31 @@ public class MatchService {
                 (System.nanoTime() - start) / 1_000_000);
     }
 
+    /**
+     * Score one posting for every user, e.g. right after it was added by hand, without re-scoring
+     * everything else. If the posting isn't visible (closed or a duplicate), its matches are just removed.
+     */
+    @Transactional
+    public void rescorePosting(long postingId) {
+        jdbc.sql("DELETE FROM matches WHERE posting_id = :posting").param("posting", postingId).update();
+        List<Posting> posting = loadVisiblePostings(postingId);
+        if (posting.isEmpty()) {
+            return;
+        }
+        Instant now = clock.instant();
+        List<Object[]> rows = new ArrayList<>();
+        profiles.findAll().forEach((userId, profile) -> {
+            for (Scorer scorer : scorers) {
+                ScoreResult result = scorer.score(profile, posting.get(0));
+                if (!result.excluded()) {
+                    rows.add(new Object[] {userId, postingId, scorer.version(), result.score(),
+                            toJson(result.reasons()), Db.ts(now)});
+                }
+            }
+        });
+        insertMatches(rows);
+    }
+
     private void rescore(long userId, Profile profile, List<Posting> postings) {
         Instant now = clock.instant();
         for (Scorer scorer : scorers) {
@@ -83,19 +108,30 @@ public class MatchService {
             jdbc.sql("DELETE FROM matches WHERE user_id = :user AND scorer_version = :version")
                     .param("user", userId).param("version", scorer.version())
                     .update();
-            jdbcTemplate.batchUpdate("""
-                    INSERT INTO matches (user_id, posting_id, scorer_version, score, reasons, created_at)
-                    VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?)
-                    """, rows);
+            insertMatches(rows);
         }
     }
 
+    private void insertMatches(List<Object[]> rows) {
+        jdbcTemplate.batchUpdate("""
+                INSERT INTO matches (user_id, posting_id, scorer_version, score, reasons, created_at)
+                VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?)
+                """, rows);
+    }
+
     private List<Posting> loadVisiblePostings() {
+        return loadVisiblePostings(null);
+    }
+
+    /** All visible postings, or just the one with this id (if it is visible). */
+    private List<Posting> loadVisiblePostings(Long onlyId) {
         return jdbc.sql("""
                 SELECT p.id, c.name AS company, p.title, p.location, p.description_text
                 FROM visible_postings p JOIN companies c ON c.id = p.company_id
+                WHERE CAST(:onlyId AS BIGINT) IS NULL OR p.id = :onlyId
                 ORDER BY p.id
                 """)
+                .param("onlyId", onlyId)
                 .query((rs, n) -> new Posting(rs.getLong("id"), rs.getString("company"), rs.getString("title"),
                         rs.getString("location"), rs.getString("description_text")))
                 .list();

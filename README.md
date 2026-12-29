@@ -4,10 +4,10 @@ Collects new internship postings from public sources, ranks them against your re
 emails you about strong matches, and tracks your applications. Built one slice at a time; see
 [docs/decisions.md](docs/decisions.md) for why things are the way they are.
 
-**Status:** Slice 4. Fetches every company board in `config/companies.yml` from Greenhouse every 30 minutes,
-recognises internships, hides closed postings and cross-source duplicates, ranks what's left for each user with
-reasons, and tracks applications (status, dates, notes, follow-ups) with a funnel summary. Email alerts and
-more sources are next.
+**Status:** Slice 5, the version-1 core. Every 30 minutes it fetches the company boards and GitHub internship
+lists in `config/companies.yml`, and you can add any posting by hand. It recognises internships, hides closed
+postings and cross-source duplicates, ranks what's left for each user with reasons, emails new strong matches
+(at most a daily limit, never the same posting twice), and tracks applications with a funnel summary.
 
 ## Run it with Docker
 
@@ -32,13 +32,23 @@ Open http://localhost:8080, create an account, then fill in **Profile**: paste y
 preferred locations (for example `US, Remote`), graduation year and degree, and keywords for the kind of role
 you want (for example `software engineer, backend`). Saving re-ranks your list immediately.
 Click **Track** on a posting to add it to **Applications**, where you set its status, dates and notes;
-follow-ups that are due are highlighted. Your profile is
+follow-ups that are due are highlighted. **+ Add a posting by hand** (top of Postings) covers any job the sources
+miss: paste its URL, company and title, and ideally the description so it can be scored well.
+
+**Alerts:** after each fetch, new postings (first seen in the last 3 days) that score at or above your
+**alert threshold** are emailed to you in one message, best first, up to your **daily alert limit** (default 10,
+counted per UTC day; 0 turns alerts off). Each posting is emailed at most once, ever. Locally the emails land in
+Mailpit at http://localhost:8025. Your profile is
 only visible to your account and is never written to the logs.
 
-## Choose which companies to watch
+## Choose which companies and lists to watch
 
-Edit `config/companies.yml`. Each entry is a Greenhouse board token (the last part of a URL like
-`https://job-boards.greenhouse.io/asana`). Changes apply at the next fetch run; no restart needed.
+Edit `config/companies.yml`. Changes apply at the next fetch run; no restart needed.
+
+- `greenhouse:` board tokens, the last part of a URL like `https://job-boards.greenhouse.io/asana`.
+- `github_lists:` GitHub repos (`owner/repo`) whose internship list is kept in `.github/scripts/listings.json`.
+  These lists have no job descriptions, so their postings are scored mainly on the title.
+- `disabled:` source ids to switch off without deleting them, e.g. `github:vanshb03/Summer2027-Internships`.
 
 ## Develop
 
@@ -76,3 +86,5 @@ docs/       decisions.md: one short entry per design choice
 ## Credits
 
 - Job postings from companies' public [Greenhouse job boards](https://developers.greenhouse.io/job-board.html).
+- Internship listings from [vanshb03/Summer2027-Internships](https://github.com/vanshb03/Summer2027-Internships),
+  maintained by Vansh Bataviya and the CSCareers community, used under its MIT licence. Thank you!

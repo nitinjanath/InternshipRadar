@@ -32,12 +32,16 @@ public final class DedupeKey {
                 .strip();
     }
 
-    /** The first place named, up to the first comma, semicolon or slash: "San Francisco, CA" → "san francisco". */
+    /**
+     * The first place named, up to the first comma, semicolon or slash: "San Francisco, CA" → "san francisco".
+     * A leading work mode is dropped first, so "Hybrid - New York, NY" and "New York, NY" give the same city.
+     */
     static String city(String location) {
         if (location == null) {
             return "";
         }
-        String first = location.split("[,;/|]", 2)[0];
+        String place = location.replaceFirst("(?i)^\\s*(hybrid|remote|on-?site|in-office)\\s*[-–:]\\s*", "");
+        String first = place.split("[,;/|]", 2)[0];
         return first.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").strip();
     }
 }

@@ -185,3 +185,52 @@ React app fills in "today" in the user's own time zone when the status moves to 
 
 **No delete endpoint yet.** The spec's API lists GET, POST and PATCH for applications; "withdrawn" covers
 abandoning one. Deleting the account (Slice 7) removes all of them.
+
+## Slice 5: alerts and the second and third sources
+
+**Alerts are claimed before they are sent.** For each user, one short transaction inserts an `alerts` row per
+posting it is about to email, then the email goes out and the rows become `sent` (or `failed`). Because
+`UNIQUE (user_id, posting_id, channel)` rejects a second claim, a posting can never be emailed twice; the cost is
+that a crash or mail error between claim and send loses that alert instead of repeating it, which is the side R14
+asks us to err on. Failed alerts aren't retried, for the same reason, and don't count against the daily cap.
+
+**Two runs at once take turns per user.** The claim transaction starts with `SELECT ... FROM profiles ... FOR
+UPDATE`, which locks that user's profile row. A second run waits there, then counts the alerts the first one
+just claimed, so both can't see "3 left today" and send 3 each. The R14 test starts two runs together with a
+slowed-down fake mailer and checks exactly 10 distinct postings were sent with a cap of 10.
+
+**One email per run, not one per posting.** Every posting is still alerted once, but several matches found in the
+same run arrive together, best score first. That respects the cap and is far less noisy. The daily cap counts
+postings, per UTC day, because profiles don't store a time zone yet.
+
+**Only new postings are alerted.** A posting must have been first seen in the last 3 days (`ALERT_NEW_WITHIN`).
+Otherwise saving a profile for the first time would email the 10 best of thousands of old postings, which is
+the list's job, not an alert's.
+
+**Email goes through a tiny `AlertMailer` interface.** The real one uses Spring's mail starter (added with the
+builder's approval) over plain SMTP, so Mailpit works locally and any provider works later by changing
+environment variables. Tests swap in a fake that records messages, so they need no mail server.
+
+**The GitHub list is read from its JSON file, not its README.** Community lists such as
+vanshb03/Summer2027-Internships (MIT licence) generate their README table from `.github/scripts/listings.json`,
+which has a stable id per row, an `active` flag and posting dates. Parsing JSON is sturdier than parsing a
+markdown table. Rows marked inactive are skipped, so they close after three fetches like any vanished posting.
+We chose this list over SimplifyJobs' larger one because SimplifyJobs' repo has no licence.
+
+**List rows have no description, so one is built from the facts the row has** (list name, season, sponsorship).
+Their scores therefore come mostly from the title; pasting a description when adding by hand helps scoring.
+
+**Manual add uses the URL as the posting's external id.** Adding the same URL again updates that posting instead
+of duplicating it (R2), and the usual cross-source check hides it if another source already lists the job (R3).
+It always counts as an internship, since the user added it on purpose, and it is never closed by missed fetches
+because the manual source never fetches; for the same reason health never calls it stale. Like every posting it
+is shared, so all users see it scored against their own profile. Only that one posting is re-scored on add.
+
+**"Three sources run on schedule."** The scheduler runs Greenhouse boards and GitHub lists every 30 minutes; the
+manual source has nothing to fetch, so it runs when the user submits the form. All three are `sources` rows and
+appear in the source filter.
+
+**A leading work mode is not part of the city.** With a second source running, real data showed Greenhouse writing
+"Hybrid - New York, NY" where the list wrote "New York, NY", so the same Coinbase job appeared twice. The dedupe
+key now drops a leading "Hybrid", "Remote", "On-site" or "In-office" plus a dash or colon before taking the city.
+Keys are recomputed at startup, so existing postings pick this up without a migration.

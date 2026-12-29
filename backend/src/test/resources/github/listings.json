@@ -1,0 +1,37 @@
+[
+  {
+    "date_updated": 1798549781, "url": "https://example.com/apply/embedded", "locations": ["Washington, DC"],
+    "sponsorship": "Other", "active": true, "company_name": "Magma Space",
+    "title": "Embedded Software Engineering Intern", "source": "vanshb03",
+    "id": "6aecdebb-97b2-495f-be0b-e2662ace1189", "date_posted": 1798549647, "company_url": "",
+    "is_visible": true, "season": "Summer"
+  },
+  {
+    "date_updated": 1798549000, "url": "https://example.com/apply/swe", "locations": ["New York, NY", "San Francisco, CA"],
+    "sponsorship": "Does Not Offer Sponsorship", "active": true, "company_name": "Acme Robotics",
+    "title": "Software Engineer Intern", "source": "vanshb03",
+    "id": "11111111-2222-3333-4444-555555555555", "date_posted": 1798540000, "company_url": "",
+    "is_visible": true, "season": "Summer"
+  },
+  {
+    "date_updated": 1792916173, "url": "https://example.com/apply/closed", "locations": ["New York, NY"],
+    "sponsorship": "Other", "active": false, "company_name": "Rippling",
+    "title": "Frontend Software Engineer Intern", "source": "vanshb03",
+    "id": "df70fa57-977b-4f31-832e-a0e57ed070b5", "date_posted": 1749260792, "company_url": "",
+    "is_visible": true, "season": "Winter"
+  },
+  {
+    "date_updated": 1798549000, "url": "https://example.com/apply/hidden", "locations": [],
+    "sponsorship": "Other", "active": true, "company_name": "Hidden Co",
+    "title": "Data Intern", "source": "vanshb03",
+    "id": "99999999-0000-0000-0000-000000000000", "date_posted": 1798540000, "company_url": "",
+    "is_visible": false, "season": "Summer"
+  },
+  {
+    "date_updated": 1798549000, "url": "", "locations": [],
+    "sponsorship": "Other", "active": true, "company_name": "No Location Inc",
+    "title": "Quant Research Intern", "source": "vanshb03",
+    "id": "aaaaaaaa-0000-0000-0000-000000000000", "date_posted": 0, "company_url": "",
+    "is_visible": true, "season": "Fall"
+  }
+]

@@ -2,6 +2,7 @@ package com.internshipradar.ingest;
 
 import java.util.List;
 
+import com.internshipradar.alerts.AlertService;
 import com.internshipradar.scoring.MatchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,14 +24,16 @@ public class FetchScheduler {
     private final SourceRegistry registry;
     private final IngestService ingest;
     private final MatchService matches;
+    private final AlertService alerts;
 
-    public FetchScheduler(SourceRegistry registry, IngestService ingest, MatchService matches) {
+    public FetchScheduler(SourceRegistry registry, IngestService ingest, MatchService matches, AlertService alerts) {
         this.registry = registry;
         this.ingest = ingest;
         this.matches = matches;
+        this.alerts = alerts;
     }
 
-    /** Fetch everything, then re-score every user against the updated postings. */
+    /** Fetch everything, re-score every user against the updated postings, then email new strong matches. */
     @Scheduled(initialDelayString = "${radar.fetch.initial-delay}", fixedDelayString = "${radar.fetch.interval}")
     public void runScheduled() {
         runAll(registry.currentSources());
@@ -38,6 +41,12 @@ public class FetchScheduler {
             matches.rescoreAll();
         } catch (RuntimeException e) {
             log.error("Re-scoring after the fetch run failed", e);
+            return; // alerts read the scores, so don't send any based on stale ones
+        }
+        try {
+            alerts.runAll();
+        } catch (RuntimeException e) {
+            log.error("Sending alerts after the fetch run failed", e);
         }
     }
 

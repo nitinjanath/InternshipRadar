@@ -22,6 +22,15 @@ class DedupeKeyTest {
     }
 
     @Test
+    void aLeadingWorkModeIsNotPartOfTheCity() {
+        assertThat(DedupeKey.city("Hybrid - New York, NY")).isEqualTo("new york");
+        assertThat(DedupeKey.city("Remote: Austin, TX")).isEqualTo("austin");
+        assertThat(DedupeKey.city("On-site – Seattle")).isEqualTo("seattle");
+        assertThat(DedupeKey.city("Remote")).isEqualTo("remote");     // nothing else to go on
+        assertThat(DedupeKey.city("Remote, US")).isEqualTo("remote");
+    }
+
+    @Test
     void keepsLanguageNamesWithSymbols() {
         assertThat(DedupeKey.normalizeTitle("C++ / C# Intern")).isEqualTo("c++ c# intern");
     }

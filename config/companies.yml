@@ -31,4 +31,9 @@ greenhouse:
   - twitch
   - verkada
 
+# Public GitHub internship lists (owner/repo). The repo must keep its rows in .github/scripts/listings.json,
+# the format the community lists use. vanshb03/Summer2027-Internships is MIT-licensed and credited in the README.
+github_lists:
+  - vanshb03/Summer2027-Internships
+
 disabled: []
