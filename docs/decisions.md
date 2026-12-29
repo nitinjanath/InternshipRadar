@@ -350,3 +350,15 @@ for free, so there's real HTTPS without buying a domain. It's infrastructure, no
 **Brevo for email.** Its free plan sends 300 emails a day over plain SMTP, so production needs only settings,
 not code. Secrets (database password, SMTP key) live in `deploy/.env` on the server, created by the setup
 script with a random database password, and are never committed.
+
+## UI pass: friendlier screens
+
+**Rating is a separate mode.** Good fit / Bad fit buttons on every card cluttered normal browsing, and they're
+only for measuring the ranking. Rating mode turns on the shuffled, not-yet-rated sample in one click and hides
+scores and reasons while you rate, so the app's own opinion doesn't steer the labels it's measured against.
+
+**The open tab lives in the address (`#/profile`).** Refreshing keeps your place and Back moves between tabs,
+without adding a router library for five tabs.
+
+**Unsaved profile edits are guarded.** The save bar says when there are unsaved changes, and leaving the tab or
+closing the page asks first, since losing a pasted resume is the most annoying mistake the app could allow.

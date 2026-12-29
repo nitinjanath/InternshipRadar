@@ -4,7 +4,7 @@ import { isNewSince } from '../visits'
 import { trackPosting } from '../applications/applications'
 import AddPostingForm from './AddPostingForm'
 import {
-  defaultFilters, fetchLabelSummary, fetchPostings, labelProgress, nextLabel, pageCount, scoreClass, setLabel, sourceKind,
+  defaultFilters, fetchLabelSummary, filtersChanged, ratingFilters, fetchPostings, nextLabel, pageCount, scoreClass, setLabel, sourceKind,
   fetchReferral, timeAgo, type Filters, type Label, type LabelSummary, type PostingPage, type PostingSummary,
   type ReferralDraft,
 } from './postings'
@@ -22,6 +22,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
   const [reload, setReload] = useState(0)
   const [labels, setLabels] = useState<LabelSummary | null>(null)
   const [referral, setReferral] = useState<{ postingId: number; draft: ReferralDraft } | null>(null)
+  const [rating, setRating] = useState(false) // rating mode: Good fit / Bad fit on a shuffled sample
 
   useEffect(() => {
     fetchHealth().then((h) => setSources(h.sources)).catch(() => setSources([]))
@@ -32,7 +33,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
     let cancelled = false
     // Wait a moment after typing in a filter box before asking the server.
     const timer = setTimeout(() => {
-      fetchPostings(page, PAGE_SIZE, filters)
+      fetchPostings(page, PAGE_SIZE, rating ? ratingFilters(filters) : filters)
         .then((d) => !cancelled && (setData(d), setError(null)))
         .catch((e: Error) => !cancelled && setError(e.message))
     }, 250)
@@ -40,7 +41,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
       cancelled = true
       clearTimeout(timer)
     }
-  }, [page, filters, reload])
+  }, [page, filters, reload, rating])
 
   async function track(postingId: number) {
     try {
@@ -76,6 +77,17 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
     setPage(0)
   }
 
+  function goToPage(n: number) {
+    setPage(n)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function toggleRating() {
+    setRating(!rating)
+    setPage(0)
+    setReload((n) => n + 1) // on leaving, rated postings come back into the list
+  }
+
   if (error) return <p className="error-box">{error}</p>
   if (!data) return <p className="muted">Loading…</p>
   if (!data.hasProfile) {
@@ -108,18 +120,21 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
 
       <section className="card toolbar">
         <div className="toolbar-row">
-          <input placeholder="Company" value={filters.company} onChange={(e) => update({ company: e.target.value })} />
-          <input placeholder="Location" value={filters.location} onChange={(e) => update({ location: e.target.value })} />
-          <select value={filters.source} onChange={(e) => update({ source: e.target.value })}>
+          <input type="search" placeholder="Filter by company" aria-label="Filter by company" value={filters.company}
+            onChange={(e) => update({ company: e.target.value })} />
+          <input type="search" placeholder="Filter by location" aria-label="Filter by location" value={filters.location}
+            onChange={(e) => update({ location: e.target.value })} />
+          <select aria-label="Source" value={filters.source} onChange={(e) => update({ source: e.target.value })}>
             <option value="">All sources</option>
             {sources.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
           </select>
-          <select value={filters.sort} onChange={(e) => update({ sort: e.target.value as Filters['sort'] })}>
+          <select aria-label="Sort" value={rating ? 'shuffled' : filters.sort} disabled={rating}
+            onChange={(e) => update({ sort: e.target.value as Filters['sort'] })}>
             <option value="score">Best match first</option>
             <option value="newest">Newest first</option>
-            <option value="shuffled">Shuffled (for labeling)</option>
+            {rating && <option value="shuffled">Shuffled</option>}
           </select>
         </div>
         <div className="toolbar-options">
@@ -139,26 +154,55 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
               onChange={(e) => update({ internshipsOnly: !e.target.checked })} />
             Include non-internships
           </label>
-          <label title="Hide postings you've already labeled">
-            <input type="checkbox" checked={filters.unlabeledOnly}
-              onChange={(e) => update({ unlabeledOnly: e.target.checked })} />
-            Unlabeled only
-          </label>
+          <span className="spacer" />
+          {filtersChanged(filters) && (
+            <button className="link-button" onClick={() => (setFilters(defaultFilters), setPage(0))}>Clear filters</button>
+          )}
         </div>
       </section>
 
+      {rating && (
+        <div className="rating-banner">
+          <div>
+            <strong>Rating postings</strong>
+            <span>
+              Mark each one Good fit or Bad fit for you. They come in random order so the comparison of the two
+              ranking methods is fair. Scores are hidden so they don't sway you.
+            </span>
+            {labels && <span className="rating-count">{labels.good + labels.bad} of 100 rated</span>}
+          </div>
+          <button onClick={toggleRating}>Done rating</button>
+        </div>
+      )}
       <div className="results-head">
-        <span><strong>{data.total.toLocaleString()}</strong> {data.total === 1 ? 'match' : 'matches'}</span>
-        {labels && <span className="muted label-progress">{labelProgress(labels)}</span>}
+        <span>
+          <strong>{data.total.toLocaleString()}</strong>{' '}
+          {rating ? 'left to rate' : data.total === 1 ? 'match' : 'matches'}
+        </span>
         {pages > 1 && <span className="muted">Page {page + 1} of {pages}</span>}
+        {!rating && (
+          <button className="link-button" onClick={toggleRating}
+            title="Rate a random sample to measure how good the ranking is">
+            Rate postings{labels ? ` (${labels.good + labels.bad} of 100)` : ''}
+          </button>
+        )}
       </div>
       {data.items.length === 0 && (
-        <div className="card empty"><p>Nothing matches these filters. Try loosening them.</p></div>
+        <div className="card empty">
+          {rating ? <p>You've rated everything that matches these filters. Thank you!</p> : (
+            <>
+              <p>Nothing matches these filters.</p>
+              {filtersChanged(filters) && <button onClick={() => (setFilters(defaultFilters), setPage(0))}>Clear filters</button>}
+            </>
+          )}
+        </div>
       )}
       <ul className="postings">
         {data.items.map((p) => (
           <li key={p.id} className="card posting">
-            <span className={scoreClass(p.score)} title="Match score out of 100">{p.score}</span>
+            {!rating && <span className={scoreClass(p.score)} title="How well this fits your profile, out of 100. The tags explain why.">
+              {p.score}
+            </span>}
             <div className="posting-main">
               <div className="posting-title">
                 {p.url ? <a href={p.url} target="_blank" rel="noreferrer">{p.title}</a> : p.title}
@@ -170,26 +214,28 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
                 {timeAgo(p.postedAt ?? p.firstSeenAt)}
                 <span className="via" title={p.source}> · via {sourceKind(p.source)}</span>
               </div>
-              {p.reasons.length > 0 && (
+              {!rating && p.reasons.length > 0 && (
                 <div className="chips">{p.reasons.map((r) => <span key={r} className="chip">{r}</span>)}</div>
               )}
             </div>
             <div className="posting-side">
-              {p.applicationStatus ? (
+              {rating ? null : p.applicationStatus ? (
                 <span className={`status status-${p.applicationStatus}`}>{p.applicationStatus}</span>
               ) : (
-                <button onClick={() => track(p.id)} title="Add to your applications">Track</button>
+                <button className="track" onClick={() => track(p.id)} title="Add to your Applications tab">+ Track</button>
               )}
-              <button className="link-button" onClick={() => toggleReferral(p.id)}
-                title="A message asking someone at the company for a referral, for you to copy">
-                {referral?.postingId === p.id ? 'Hide referral draft' : 'Referral draft'}
-              </button>
-              <div className="label-buttons" role="group" aria-label="Label this posting">
+              {!rating && (
+                <button className="link-button" onClick={() => toggleReferral(p.id)}
+                  title="A message asking someone at the company for a referral, for you to copy">
+                  {referral?.postingId === p.id ? 'Hide referral message' : 'Ask for a referral'}
+                </button>
+              )}
+              {rating && <div className="label-buttons" role="group" aria-label="Rate this posting">
                 <button className={p.label === 'good' ? 'label-good active' : 'label-good'} aria-pressed={p.label === 'good'}
                   onClick={() => label(p, 'good')} title="Good fit for me (used to measure ranking)">Good fit</button>
                 <button className={p.label === 'bad' ? 'label-bad active' : 'label-bad'} aria-pressed={p.label === 'bad'}
                   onClick={() => label(p, 'bad')} title="Bad fit for me (used to measure ranking)">Bad fit</button>
-              </div>
+              </div>}
             </div>
             {referral?.postingId === p.id && <ReferralBox draft={referral.draft} />}
           </li>
@@ -197,9 +243,9 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
       </ul>
       {pages > 1 && (
         <nav className="pager">
-          <button disabled={page === 0} onClick={() => setPage(page - 1)}>← Previous</button>
+          <button disabled={page === 0} onClick={() => goToPage(page - 1)}>← Previous</button>
           <span>Page {page + 1} of {pages}</span>
-          <button disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Next →</button>
+          <button disabled={page + 1 >= pages} onClick={() => goToPage(page + 1)}>Next →</button>
         </nav>
       )}
     </>

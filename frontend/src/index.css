@@ -249,3 +249,21 @@ button.danger:hover:not(:disabled) { background: var(--bad-soft); }
   padding-top: 0.75rem; border-top: 1px solid var(--border); }
 .referral-head { display: flex; flex-direction: column; gap: 0.15rem; }
 .referral textarea { width: 100%; box-sizing: border-box; font: inherit; }
+
+/* ---------- Friendlier postings and profile ---------- */
+.posting-side .track { background: var(--accent-soft); color: var(--accent-strong); border-color: #b5ded9; font-weight: 600; }
+.posting-side .track:hover { background: #d3ece8; }
+.rating-banner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.9rem;
+  padding: 0.8rem 1rem; border-radius: var(--radius); background: var(--accent-soft); border: 1px solid #b5ded9; }
+.rating-banner div { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.9rem; }
+.rating-banner strong { color: var(--accent-strong); }
+.rating-banner button { flex: none; }
+.results-head { align-items: center; }
+.save-bar button:disabled { opacity: 0.55; cursor: default; }
+.see-matches { margin-left: auto; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rating-count { font-weight: 600; color: var(--accent-strong); }
+@media (max-width: 760px) {
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tabs button { white-space: nowrap; flex: none; }
+}

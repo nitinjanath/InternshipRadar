@@ -8,9 +8,8 @@ import { logout, me, type Me } from './auth/auth'
 import HealthPage from './health/HealthPage'
 import PostingsPage from './postings/PostingsPage'
 import ProfilePage from './profile/ProfilePage'
+import { hashFor, tabFromHash, TABS, type Tab } from './tabs'
 import { rememberVisit } from './visits'
-
-type Tab = 'postings' | 'applications' | 'profile' | 'autofill' | 'health'
 
 const TAB_LABELS: Record<Tab, string> = {
   postings: 'Postings',
@@ -22,7 +21,8 @@ const TAB_LABELS: Record<Tab, string> = {
 
 export default function App() {
   const [user, setUser] = useState<Me | null | undefined>(undefined) // undefined = still checking
-  const [tab, setTab] = useState<Tab>('postings')
+  const [tab, setTabState] = useState<Tab>(() => tabFromHash(window.location.hash))
+  const [profileDirty, setProfileDirty] = useState(false) // unsaved edits on the Profile tab
   const [lastVisit] = useState(() => rememberVisit(window.localStorage))
   const [listVersion, setListVersion] = useState(0) // bump to reload the list after a profile save
   const [startupError, setStartupError] = useState<string | null>(null)
@@ -36,6 +36,30 @@ export default function App() {
       })
   }, [])
 
+  // Back and Forward move between tabs.
+  useEffect(() => {
+    const onHash = () => setTabState(tabFromHash(window.location.hash))
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  // Closing or reloading the page with unsaved profile edits asks first.
+  useEffect(() => {
+    if (!profileDirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [profileDirty])
+
+  function setTab(next: Tab) {
+    if (next === tab) return
+    if (tab === 'profile' && profileDirty && !window.confirm('You have unsaved profile changes. Leave without saving?')) return
+    setProfileDirty(false)
+    setTabState(next)
+    window.history.pushState(null, '', hashFor(next))
+    window.scrollTo(0, 0)
+  }
+
   if (startupError) return <main><p className="error-box">{startupError}</p></main>
   if (user === undefined) return <main><p className="muted">Loading…</p></main>
   if (!user) return <main><LoginPage onLoggedIn={setUser} /></main>
@@ -46,8 +70,9 @@ export default function App() {
         <div className="topbar-inner">
           <div className="brand"><Logo /> Internship Radar</div>
           <nav className="tabs">
-            {(Object.keys(TAB_LABELS) as Tab[]).map((t) => (
-              <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
+            {TABS.map((t) => (
+              <button key={t} className={tab === t ? 'active' : ''} aria-current={tab === t ? 'page' : undefined}
+                onClick={() => setTab(t)}>
                 {TAB_LABELS[t]}
               </button>
             ))}
@@ -64,7 +89,12 @@ export default function App() {
         )}
         {tab === 'applications' && <ApplicationsPage onFindPostings={() => setTab('postings')} />}
         {tab === 'profile' && (
-          <ProfilePage onSaved={() => setListVersion((v) => v + 1)} onDeleted={() => setUser(null)} />
+          <ProfilePage
+            onSaved={() => setListVersion((v) => v + 1)}
+            onDirtyChange={setProfileDirty}
+            onSeeMatches={() => setTab('postings')}
+            onDeleted={() => setUser(null)}
+          />
         )}
         {tab === 'autofill' && <AutofillPage />}
         {tab === 'health' && <HealthPage />}

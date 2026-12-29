@@ -115,13 +115,6 @@ export function nextLabel(current: Label | null, clicked: Label): Label | null {
   return current === clicked ? null : clicked
 }
 
-/** The counter shown above the list. The spec asks for 100 labels before comparing scorers. */
-export function labelProgress(summary: LabelSummary, goal = 100): string {
-  const total = summary.good + summary.bad
-  if (total === 0) return `Label postings Good fit or Bad fit to measure ranking (aim for ${goal}).`
-  const base = `${total} labeled (${summary.good} good, ${summary.bad} bad)`
-  return total >= goal ? `${base}. Enough to compare scorers.` : `${base}. ${goal - total} more to reach ${goal}.`
-}
 
 /** A referral-request message to copy (R15). Shown only; the app never sends it. */
 export interface ReferralDraft {
@@ -130,3 +123,15 @@ export interface ReferralDraft {
 }
 
 export const fetchReferral = (postingId: number) => api<ReferralDraft>(`/api/draft/referral?postingId=${postingId}`)
+
+/** True when any filter differs from the defaults, so the page can offer "Clear filters". */
+export function filtersChanged(f: Filters): boolean {
+  return (Object.keys(defaultFilters) as (keyof Filters)[]).some((k) =>
+    typeof f[k] === 'string' ? (f[k] as string).trim() !== defaultFilters[k] : f[k] !== defaultFilters[k])
+}
+
+/**
+ * Rating mode: a fair sample for measuring the ranking. Shuffled order (so neither scorer's top list is
+ * favoured) and only postings you haven't rated yet; the other filters still apply.
+ */
+export const ratingFilters = (f: Filters): Filters => ({ ...f, sort: 'shuffled', unlabeledOnly: true })

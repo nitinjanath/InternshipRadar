@@ -39,30 +39,45 @@ const fromForm = (f: Form): Profile => ({
   dailyAlertCap: f.dailyAlertCap,
 })
 
-export default function ProfilePage({ onSaved, onDeleted }: { onSaved: () => void; onDeleted: () => void }) {
+interface Props {
+  onSaved: () => void
+  onDirtyChange: (dirty: boolean) => void
+  onSeeMatches: () => void
+  onDeleted: () => void
+}
+
+export default function ProfilePage({ onSaved, onDirtyChange, onSeeMatches, onDeleted }: Props) {
   const [form, setForm] = useState<Form | null>(null)
+  const [saved, setSaved] = useState<Form | null>(null) // what the server has, to spot unsaved edits
+  const [justSaved, setJustSaved] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     loadProfile()
-      .then((p) => setForm(toForm(p)))
+      .then((p) => (setForm(toForm(p)), setSaved(toForm(p))))
       .catch((e: Error) => setError(e.message))
   }, [])
 
-  if (error && !form) return <p className="bad">{error}</p>
-  if (!form) return <p>Loading…</p>
+  const dirty = form !== null && saved !== null && JSON.stringify(form) !== JSON.stringify(saved)
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
+
+  if (error && !form) return <p className="error-box">{error}</p>
+  if (!form) return <p className="muted">Loading…</p>
 
   const set = (field: keyof Form) => (e: { target: { value: string } }) =>
-    setForm({ ...form, [field]: e.target.value })
+    (setForm({ ...form, [field]: e.target.value }), setJustSaved(false))
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setStatus('Saving and re-ranking…')
     setError(null)
     try {
-      setForm(toForm(await saveProfile(fromForm(form!))))
-      setStatus('Saved. Your list has been re-ranked.')
+      const fresh = toForm(await saveProfile(fromForm(form!)))
+      setForm(fresh)
+      setSaved(fresh)
+      setStatus('Saved. Your matches have been re-ranked.')
+      setJustSaved(true)
       onSaved()
     } catch (err) {
       setStatus(null)
@@ -128,22 +143,27 @@ export default function ProfilePage({ onSaved, onDeleted }: { onSaved: () => voi
               <span>Alert threshold <span className="hint">email me about new postings scoring at least</span></span>
               <div className="threshold">
                 <input type="range" min={0} max={100} step={5} value={form.alertThreshold}
-                  onChange={(e) => setForm({ ...form, alertThreshold: Number(e.target.value) })} />
+                  onChange={(e) => (setForm({ ...form, alertThreshold: Number(e.target.value) }), setJustSaved(false))} />
                 <output>{form.alertThreshold}</output>
               </div>
             </label>
             <label>
               <span>Daily limit <span className="hint">most postings emailed per day; 0 turns alerts off</span></span>
               <input type="number" min={0} max={50} value={form.dailyAlertCap}
-                onChange={(e) => setForm({ ...form, dailyAlertCap: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })} />
+                onChange={(e) => (setForm({ ...form, dailyAlertCap: Math.max(0, Math.min(50, Number(e.target.value) || 0)) }),
+                  setJustSaved(false))} />
             </label>
           </section>
         </div>
       </div>
       <div className="save-bar">
-        <button type="submit" className="primary">Save profile</button>
+        <button type="submit" className="primary" disabled={!dirty || status === 'Saving and re-ranking…'}>
+          Save profile
+        </button>
         {error && <span className="bad">{error}</span>}
-        {status && <span className="good">{status}</span>}
+        {!error && dirty && <span className="muted">You have unsaved changes.</span>}
+        {!error && !dirty && status && <span className="good">{status}</span>}
+        {justSaved && !dirty && <button type="button" className="see-matches" onClick={onSeeMatches}>See my matches →</button>}
       </div>
     </form>
     <DeleteAccount onDeleted={onDeleted} />

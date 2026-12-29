@@ -11,7 +11,7 @@ compare with your own labels. It emails new strong matches (with a daily limit),
 funnel, drafts referral requests for you to send, and a Chrome extension fills application forms. You can
 delete your account and all its data at any time. It deploys to a free Oracle Cloud server: [docs/deploy.md](docs/deploy.md).
 
-![Ranked postings with reasons, labels and application status](docs/screenshots/postings.png)
+![Ranked postings with reasons, Track and referral buttons](docs/screenshots/postings.png)
 
 | Applications and funnel | Profile | Autofill |
 |---|---|---|
@@ -78,7 +78,7 @@ Click **Track** on a posting to add it to **Applications**, where you set its st
 follow-ups that are due are highlighted. **+ Add a posting by hand** (top of Postings) covers any job the sources
 miss: paste its URL, company and title, and ideally the description so it can be scored well.
 
-**Referral drafts:** **Referral draft** under a posting shows a short message asking someone at the company
+**Referral drafts:** **Ask for a referral** under a posting shows a short message asking someone at the company
 for a referral, filled from the posting, your profile and your Autofill details, with `[brackets]` for what
 the app can't know. Copy it, edit it, send it yourself: the app never sends anything to a person.
 
@@ -109,9 +109,10 @@ EMBEDDING_PROVIDER=ollama ./gradlew bootRun    # from backend/
 The first run embeds every internship (about a minute for 3,000); after that only new ones. If Ollama is
 not running, embedding-v2 pauses and keeps its last scores; keyword-v1 is unaffected.
 
-**Label postings.** Each posting has **Good fit** and **Bad fit** buttons (click again to clear). To label a
-fair sample, sort by **Shuffled (for labeling)** and tick **Unlabeled only**: labeling only the top of one
-scorer's list would favour that scorer. Aim for at least 100 labels; the counter above the list tracks it.
+**Label postings.** Press **Rate postings** above the list. Rating mode shows postings you haven't rated, in
+a random but stable order, with scores and reasons hidden so they don't sway you; mark each **Good fit** or
+**Bad fit** (click again to clear). Labeling only the top of one scorer's list would favour that scorer. Aim
+for at least 100; the banner counts them. Press **Done rating** to go back to your ranked list.
 
 **Evaluate:**
 
