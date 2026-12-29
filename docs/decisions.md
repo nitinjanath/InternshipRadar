@@ -322,3 +322,31 @@ runs four at once.
 year still count. On real data the model's resume-to-posting similarities sat between about 0.46 and 0.66,
 so similarity is stretched from 0.50..0.65 to 0..100; the range was set from the spread of scores, not from
 labels. Embedded text is capped at 2,000 characters: longer texts made the first run take about an hour.
+
+## Slice 7: account deletion, referral drafts, deployment
+
+**Deleting an account asks for the password again.** A session left open on a shared computer shouldn't be
+enough to wipe someone's data. The users row is deleted and every user-owned table follows through ON DELETE
+CASCADE; the test finds those tables from the database catalogue (every table with a user_id column), so a
+table added later is checked automatically. In-memory copies (AI-draft count, resume embedding) are dropped too.
+The extension token can't call it: it only opens the two extension endpoints.
+
+**Postings someone added by hand stay after they leave.** Postings are shared and contain no personal data,
+and other users may already track or have labeled them.
+
+**Referral drafts use a fixed template, not AI.** R15 asks for a template filled with the posting and profile,
+and the spec's non-goals say the app may draft but never send. Unknown parts stay as `[brackets]` so a
+half-filled message is obvious. It names at most three of your skills that the posting mentions.
+
+**One free Oracle Cloud server runs everything.** The app must stay awake to fetch every 30 minutes and send
+alerts, which rules out free hosts that sleep (Render's free tier sleeps after 15 minutes and deletes free
+databases after 30 days). Oracle's Always Free ARM server (2 CPUs, 12 GB) is always on and runs the same
+Docker images as local development, Postgres and even Ollama included.
+
+**Caddy for HTTPS, sslip.io for a name.** Caddy is a small web server in front of the app that gets and renews
+a Let's Encrypt certificate by itself, with a three-line config. sslip.io turns the server's IP into a hostname
+for free, so there's real HTTPS without buying a domain. It's infrastructure, not a library in the app.
+
+**Brevo for email.** Its free plan sends 300 emails a day over plain SMTP, so production needs only settings,
+not code. Secrets (database password, SMTP key) live in `deploy/.env` on the server, created by the setup
+script with a random database password, and are never committed.

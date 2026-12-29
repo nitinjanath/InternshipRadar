@@ -4,11 +4,53 @@ Collects new internship postings from public sources, ranks them against your re
 emails you about strong matches, and tracks your applications. Built one slice at a time; see
 [docs/decisions.md](docs/decisions.md) for why things are the way they are.
 
-**Status:** Slice 6. Version-1 core plus labels, an evaluation script and a second scorer (embedding-v2). Every 30 minutes it fetches the company boards and GitHub internship
-lists in `config/companies.yml`, and you can add any posting by hand. It recognises internships, hides closed
-postings and cross-source duplicates, ranks what's left for each user with reasons, emails new strong matches
-(at most a daily limit, never the same posting twice), and tracks applications with a funnel summary.
-A Chrome extension fills application forms from your details and can draft written answers; you always submit.
+**Status:** Slice 7, version 1 complete. Every 30 minutes it fetches the company boards and GitHub
+internship lists in `config/companies.yml` (you can also add any posting by hand), hides closed postings and
+cross-source duplicates, and ranks the internships for each user with reasons, using two scorers you can
+compare with your own labels. It emails new strong matches (with a daily limit), tracks applications with a
+funnel, drafts referral requests for you to send, and a Chrome extension fills application forms. You can
+delete your account and all its data at any time. It deploys to a free Oracle Cloud server: [docs/deploy.md](docs/deploy.md).
+
+![Ranked postings with reasons, labels and application status](docs/screenshots/postings.png)
+
+| Applications and funnel | Profile | Autofill |
+|---|---|---|
+| ![Applications](docs/screenshots/applications.png) | ![Profile](docs/screenshots/profile.png) | ![Autofill](docs/screenshots/autofill.png) |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph Sources["Public sources"]
+        GH["Greenhouse boards<br/>(config/companies.yml)"]
+        GL["GitHub internship lists"]
+        MA["Added by hand"]
+    end
+    subgraph App["Spring Boot app (Java 21)"]
+        SCH["Scheduler<br/>every 30 min"] --> ING["Ingest<br/>dedupe, close, classify"]
+        ING --> SC["Scorers<br/>keyword-v1, embedding-v2"]
+        SC --> AL["Alerts<br/>daily cap, once per posting"]
+        API["REST API<br/>/api/..."]
+    end
+    GH & GL --> ING
+    MA --> API
+    DB[("PostgreSQL 16<br/>Flyway migrations")]
+    ING & SC & AL & API <--> DB
+    OL["Ollama<br/>nomic-embed-text<br/>(optional, local)"] -.-> SC
+    AL --> MAIL["SMTP<br/>Mailpit locally, Brevo in production"]
+    UI["React + TypeScript UI"] <--> API
+    EXT["Chrome extension<br/>(fills forms, never submits)"] <-- token --> API
+    API -.->|"AI drafts, if a key is set"| CL["Claude API"]
+    EV["scripts/evaluate"] --> DB
+```
+
+- **Sources** each implement one `PostingSource` interface, so a new source never touches the rest.
+- **Ingest** stores postings idempotently by (source, external id), marks a posting closed after 3 missed
+  fetches, hides the same job seen on two sources, and flags which postings are internships.
+- **Scorers** implement one `Scorer` interface; every score is stored with its version, so
+  `scripts/evaluate` can compare them against your Good fit / Bad fit labels.
+- Each user's data (profile, matches, applications, alerts, labels, autofill details) is private and
+  deleted with the account. Why each part is built the way it is: [docs/decisions.md](docs/decisions.md).
 
 ## Run it with Docker
 
@@ -35,6 +77,13 @@ you want (for example `software engineer, backend`). Saving re-ranks your list i
 Click **Track** on a posting to add it to **Applications**, where you set its status, dates and notes;
 follow-ups that are due are highlighted. **+ Add a posting by hand** (top of Postings) covers any job the sources
 miss: paste its URL, company and title, and ideally the description so it can be scored well.
+
+**Referral drafts:** **Referral draft** under a posting shows a short message asking someone at the company
+for a referral, filled from the posting, your profile and your Autofill details, with `[brackets]` for what
+the app can't know. Copy it, edit it, send it yourself: the app never sends anything to a person.
+
+**Delete your account:** at the bottom of **Profile**. It asks for your password, then permanently deletes the
+account and everything tied to it.
 
 **Alerts:** after each fetch, new postings (first seen in the last 3 days) that score at or above your
 **alert threshold** are emailed to you in one message, best first, up to your **daily alert limit** (default 10,
@@ -105,6 +154,12 @@ sent otherwise. Drafts stick to facts in your resume and put `[placeholders]` wh
 doesn't say. Each user gets `AI_DRAFTS_PER_DAY` drafts a day (default 30). The token only opens the two
 extension endpoints, so a leaked token cannot read or change your profile; **Disconnect** cancels it.
 
+## Deploy
+
+To let friends sign up from a link, run it on a free Oracle Cloud server with HTTPS and real email (Brevo):
+step-by-step in [docs/deploy.md](docs/deploy.md). It uses `deploy/docker-compose.prod.yml`, with Caddy in
+front for automatic HTTPS, and a nightly database backup.
+
 ## Choose which companies and lists to watch
 
 Edit `config/companies.yml`. Changes apply at the next fetch run; no restart needed.
@@ -143,6 +198,7 @@ export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```
 backend/    Spring Boot API (Java 21), Flyway migrations in src/main/resources/db/migration
 scripts/    evaluate: ranking quality per scorer from your labels
+deploy/     production compose file, Caddyfile, server setup, update and backup scripts
 frontend/   React + TypeScript (Vite)
 extension/  Chrome extension for autofill (plain JavaScript, no build step)
 config/     companies.yml: which company job boards to watch (you maintain it)

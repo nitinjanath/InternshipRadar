@@ -122,3 +122,11 @@ export function labelProgress(summary: LabelSummary, goal = 100): string {
   const base = `${total} labeled (${summary.good} good, ${summary.bad} bad)`
   return total >= goal ? `${base}. Enough to compare scorers.` : `${base}. ${goal - total} more to reach ${goal}.`
 }
+
+/** A referral-request message to copy (R15). Shown only; the app never sends it. */
+export interface ReferralDraft {
+  subject: string
+  message: string
+}
+
+export const fetchReferral = (postingId: number) => api<ReferralDraft>(`/api/draft/referral?postingId=${postingId}`)

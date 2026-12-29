@@ -1,0 +1,78 @@
+# Production setup for one server (see docs/deploy.md). From this folder:
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Settings come from deploy/.env (made by setup.sh from .env.production.example; never committed).
+#
+# Differences from the local docker-compose.yml: Caddy in front for HTTPS, no database port open to the
+# internet, real email (Brevo) instead of Mailpit, secure cookies, restarts after crashes and reboots,
+# and Ollama for embedding-v2 as an optional extra (COMPOSE_PROFILES=embeddings).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: radar
+      POSTGRES_USER: radar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U radar -d radar"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/radar
+      DATABASE_USER: radar
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      COMPANIES_FILE: /app/config/companies.yml
+      USER_AGENT: ${USER_AGENT:-InternshipRadar/0.1 (personal internship search tool; +https://github.com/nitinjanath/InternshipRadar)}
+      COOKIE_SECURE: "true"                      # the site is only served over HTTPS
+      APP_URL: https://${SITE_ADDRESS:?set SITE_ADDRESS in deploy/.env}
+      SMTP_HOST: ${SMTP_HOST:-smtp-relay.brevo.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: "true"
+      SMTP_STARTTLS: "true"
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in deploy/.env}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-none}
+      OLLAMA_URL: http://ollama:11434
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      # Edit config/companies.yml on the server; changes apply at the next fetch.
+      - ../config:/app/config:ro
+
+  # HTTPS: Caddy gets a free Let's Encrypt certificate for SITE_ADDRESS and renews it by itself.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+  # Optional: local embedding model for embedding-v2. Start with COMPOSE_PROFILES=embeddings in deploy/.env.
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    profiles: ["embeddings"]
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  db-data:
+  caddy-data:
+  ollama-models:

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import DeleteAccount from './DeleteAccount'
 import { joinList, loadProfile, parseYear, saveProfile, splitList, type Degree, type Profile } from './profile'
 
 /** The profile form keeps lists as plain text while editing, and converts when saving. */
@@ -38,7 +39,7 @@ const fromForm = (f: Form): Profile => ({
   dailyAlertCap: f.dailyAlertCap,
 })
 
-export default function ProfilePage({ onSaved }: { onSaved: () => void }) {
+export default function ProfilePage({ onSaved, onDeleted }: { onSaved: () => void; onDeleted: () => void }) {
   const [form, setForm] = useState<Form | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -70,6 +71,7 @@ export default function ProfilePage({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
+    <>
     <form onSubmit={submit}>
       <div className="page-head">
         <div>
@@ -144,5 +146,7 @@ export default function ProfilePage({ onSaved }: { onSaved: () => void }) {
         {status && <span className="good">{status}</span>}
       </div>
     </form>
+    <DeleteAccount onDeleted={onDeleted} />
+    </>
   )
 }

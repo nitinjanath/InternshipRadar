@@ -234,3 +234,18 @@ td .state { display: inline-flex; align-items: center; gap: 0.4rem; }
 .label-buttons .label-good.active { background: var(--good-soft); border-color: var(--good); color: var(--good); }
 .label-buttons .label-bad.active { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
 .label-progress { flex: 1; text-align: center; }
+
+/* ---------- Delete account (R18) ---------- */
+.danger-zone { margin-top: 1.5rem; border-color: var(--bad-soft); }
+button.danger { background: var(--surface); color: var(--bad); border-color: var(--bad); }
+button.danger:hover:not(:disabled) { background: var(--bad-soft); }
+.danger-zone input[type='password'] { max-width: 16rem; }
+
+/* ---------- Referral draft (R15) ---------- */
+.posting { flex-wrap: wrap; }
+.link-button { background: none; border: none; padding: 0.1rem 0; color: var(--accent); font-size: 0.85rem; cursor: pointer; }
+.link-button:hover { text-decoration: underline; background: none; }
+.referral { flex-basis: 100%; display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem;
+  padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.referral-head { display: flex; flex-direction: column; gap: 0.15rem; }
+.referral textarea { width: 100%; box-sizing: border-box; font: inherit; }

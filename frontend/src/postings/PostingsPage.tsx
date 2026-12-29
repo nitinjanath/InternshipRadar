@@ -5,7 +5,8 @@ import { trackPosting } from '../applications/applications'
 import AddPostingForm from './AddPostingForm'
 import {
   defaultFilters, fetchLabelSummary, fetchPostings, labelProgress, nextLabel, pageCount, scoreClass, setLabel, sourceKind,
-  timeAgo, type Filters, type Label, type LabelSummary, type PostingPage, type PostingSummary,
+  fetchReferral, timeAgo, type Filters, type Label, type LabelSummary, type PostingPage, type PostingSummary,
+  type ReferralDraft,
 } from './postings'
 
 const PAGE_SIZE = 50
@@ -20,6 +21,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
   const [notice, setNotice] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
   const [labels, setLabels] = useState<LabelSummary | null>(null)
+  const [referral, setReferral] = useState<{ postingId: number; draft: ReferralDraft } | null>(null)
 
   useEffect(() => {
     fetchHealth().then((h) => setSources(h.sources)).catch(() => setSources([]))
@@ -55,6 +57,15 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
       await setLabel(posting.id, next)
       setData((d) => d && { ...d, items: d.items.map((p) => (p.id === posting.id ? { ...p, label: next } : p)) })
       setLabels(await fetchLabelSummary())
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  async function toggleReferral(postingId: number) {
+    if (referral?.postingId === postingId) return setReferral(null)
+    try {
+      setReferral({ postingId, draft: await fetchReferral(postingId) })
     } catch (e) {
       setError((e as Error).message)
     }
@@ -169,6 +180,10 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
               ) : (
                 <button onClick={() => track(p.id)} title="Add to your applications">Track</button>
               )}
+              <button className="link-button" onClick={() => toggleReferral(p.id)}
+                title="A message asking someone at the company for a referral, for you to copy">
+                {referral?.postingId === p.id ? 'Hide referral draft' : 'Referral draft'}
+              </button>
               <div className="label-buttons" role="group" aria-label="Label this posting">
                 <button className={p.label === 'good' ? 'label-good active' : 'label-good'} aria-pressed={p.label === 'good'}
                   onClick={() => label(p, 'good')} title="Good fit for me (used to measure ranking)">Good fit</button>
@@ -176,6 +191,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
                   onClick={() => label(p, 'bad')} title="Bad fit for me (used to measure ranking)">Bad fit</button>
               </div>
             </div>
+            {referral?.postingId === p.id && <ReferralBox draft={referral.draft} />}
           </li>
         ))}
       </ul>
@@ -187,5 +203,24 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
         </nav>
       )}
     </>
+  )
+}
+
+/** The referral draft under a posting: editable here, copied with one click, never sent by the app. */
+function ReferralBox({ draft }: { draft: ReferralDraft }) {
+  const [text, setText] = useState(draft.message)
+  const [copied, setCopied] = useState(false)
+  const copy = () => navigator.clipboard?.writeText(text).then(() => setCopied(true))
+  return (
+    <div className="referral">
+      <div className="referral-head">
+        <strong>{draft.subject}</strong>
+        <span className="hint">Fill in the [brackets], then send it yourself. Internship Radar never sends it.</span>
+      </div>
+      <textarea value={text} rows={10} onChange={(e) => { setText(e.target.value); setCopied(false) }} />
+      <div className="row-buttons">
+        <button onClick={copy}>{copied ? 'Copied' : 'Copy message'}</button>
+      </div>
+    </div>
   )
 }

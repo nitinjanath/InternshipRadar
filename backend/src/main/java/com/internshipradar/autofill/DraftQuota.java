@@ -40,6 +40,11 @@ public class DraftQuota {
         return true;
     }
 
+    /** Drop the user's count, e.g. when their account is deleted. */
+    public synchronized void forget(long userId) {
+        usage.remove(userId);
+    }
+
     public int perDay() {
         return perDay;
     }

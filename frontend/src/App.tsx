@@ -63,7 +63,9 @@ export default function App() {
           <PostingsPage key={listVersion} lastVisit={lastVisit} onEditProfile={() => setTab('profile')} />
         )}
         {tab === 'applications' && <ApplicationsPage onFindPostings={() => setTab('postings')} />}
-        {tab === 'profile' && <ProfilePage onSaved={() => setListVersion((v) => v + 1)} />}
+        {tab === 'profile' && (
+          <ProfilePage onSaved={() => setListVersion((v) => v + 1)} onDeleted={() => setUser(null)} />
+        )}
         {tab === 'autofill' && <AutofillPage />}
         {tab === 'health' && <HealthPage />}
       </main>

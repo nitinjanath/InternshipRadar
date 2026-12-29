@@ -121,6 +121,16 @@ public class EmbeddingScorerV2 implements Scorer {
         return ScoreResult.scored(score, reasons);
     }
 
+    /** Drop the in-memory embedding of this profile's text, e.g. when the account is deleted. */
+    public void forget(Profile profile) {
+        String text = queryText(profile);
+        if (!text.isBlank()) {
+            synchronized (profileVectors) {
+                profileVectors.remove(key(text));
+            }
+        }
+    }
+
     /** What represents the user: resume, skills and keywords. The prefix is how nomic-embed-text marks a query. */
     static String queryText(Profile profile) {
         StringBuilder text = new StringBuilder(profile.resumeText().strip());
