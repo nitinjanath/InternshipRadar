@@ -12,7 +12,8 @@ export class ApiError extends Error {
 export async function api<T>(path: string, init: RequestInit = {}, fetchFn: typeof fetch = fetch): Promise<T> {
   const response = await fetchFn(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    // A file upload (FormData) needs the browser to set its own multipart Content-Type.
+    headers: init.body instanceof FormData ? init.headers : { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
   })
   if (!response.ok) {
     throw new ApiError(response.status, await errorMessage(response))

@@ -23,6 +23,11 @@ public record Profile(
         @Min(0) @Max(100) int alertThreshold,
         @Min(0) @Max(50) int dailyAlertCap) {
 
+    public Profile withResumeText(String text) {
+        return new Profile(text, skills, locations, gradYear, degree, includeKeywords, excludeKeywords, alertThreshold,
+                dailyAlertCap);
+    }
+
     public static Profile empty() {
         return new Profile("", List.of(), List.of(), null, null, List.of(), List.of(), 70, 10);
     }

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import DeleteAccount from './DeleteAccount'
+import ResumeUpload from './ResumeUpload'
 import { joinList, loadProfile, parseYear, saveProfile, splitList, type Degree, type Profile } from './profile'
 
 /** The profile form keeps lists as plain text while editing, and converts when saving. */
@@ -68,6 +69,16 @@ export default function ProfilePage({ onSaved, onDirtyChange, onSeeMatches, onDe
   const set = (field: keyof Form) => (e: { target: { value: string } }) =>
     (setForm({ ...form, [field]: e.target.value }), setJustSaved(false))
 
+  // An upload saves the resume text at once; other unsaved edits stay unsaved.
+  function uploaded(p: Profile) {
+    setForm((f) => f && { ...f, resumeText: p.resumeText })
+    setSaved((s) => s && { ...s, resumeText: p.resumeText })
+    setError(null)
+    setStatus('Resume read and saved. Your matches have been re-ranked.')
+    setJustSaved(true)
+    onSaved()
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     setStatus('Saving and re-ranking…')
@@ -97,10 +108,8 @@ export default function ProfilePage({ onSaved, onDirtyChange, onSeeMatches, onDe
       <div className="profile-grid">
         <section className="card stack resume">
           <h3>Resume</h3>
-          <label>
-            <span className="hint">Paste the text of your resume. Technical terms in it count as skills.</span>
-            <textarea value={form.resumeText} onChange={set('resumeText')} maxLength={50000} />
-          </label>
+          <ResumeUpload text={form.resumeText} onUploaded={uploaded}
+            onTextChange={(text) => (setForm({ ...form, resumeText: text }), setJustSaved(false))} />
         </section>
         <div className="stack">
           <section className="card stack">

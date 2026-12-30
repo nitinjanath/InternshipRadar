@@ -9,6 +9,10 @@ spring:
     password: ${DATABASE_PASSWORD:radar}
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB      # resume uploads; only the text is kept
+      max-request-size: 6MB
   jackson:
     serialization:
       write-dates-as-timestamps: false
@@ -28,6 +32,8 @@ spring:
 
 server:
   port: ${PORT:8080}
+  tomcat:
+    max-swallow-size: 10MB  # read past an over-size upload so the browser gets "too large", not a dropped connection
 
 radar:
   # Which company boards to watch. Relative paths are relative to where the app is started.

@@ -267,3 +267,24 @@ button.danger:hover:not(:disabled) { background: var(--bad-soft); }
   .tabs { overflow-x: auto; scrollbar-width: none; }
   .tabs button { white-space: nowrap; flex: none; }
 }
+
+/* ---------- Resume upload ---------- */
+.dropzone { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.3rem; min-height: 14rem; padding: 1.5rem; text-align: center; cursor: pointer; font-weight: 400;
+  border: 2px dashed #b5ded9; border-radius: var(--radius); background: #f7fbfa; color: var(--text); transition: background 0.15s; }
+.dropzone:hover, .dropzone.dragging { background: var(--accent-soft); border-color: var(--accent); }
+.dropzone.compact { min-height: 0; padding: 0.9rem; }
+.dropzone.busy { cursor: progress; opacity: 0.75; }
+.dropzone strong { font-size: 1rem; }
+.dropzone u { color: var(--accent); text-underline-offset: 2px; }
+.dropzone input[type='file'] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.dropzone:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.resume-on-file { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.9rem; border-radius: 10px;
+  background: var(--good-soft); }
+.resume-on-file .check { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  background: var(--good); color: #fff; font-weight: 700; flex: none; }
+.resume-on-file div { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.resume-on-file strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-on-file .muted { font-size: 0.85rem; }
+.resume-text summary { cursor: pointer; color: var(--accent); font-weight: 500; font-size: 0.9rem; }
+.resume-text textarea { margin-top: 0.4rem; min-height: 16rem; width: 100%; box-sizing: border-box; }

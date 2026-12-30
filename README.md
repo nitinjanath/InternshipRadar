@@ -71,7 +71,7 @@ The first fetch starts about 10 seconds after the app starts and takes about a m
 
 ## First use
 
-Open http://localhost:8080, create an account, then fill in **Profile**: paste your resume text, list skills,
+Open http://localhost:8080, create an account, then fill in **Profile**: upload your resume (PDF, Word .docx or .txt), list skills,
 preferred locations (for example `US, Remote`), graduation year and degree, and keywords for the kind of role
 you want (for example `software engineer, backend`). Saving re-ranks your list immediately.
 Click **Track** on a posting to add it to **Applications**, where you set its status, dates and notes;

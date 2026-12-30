@@ -94,7 +94,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
     return (
       <div className="card empty">
         <h2>Let's rank postings for you</h2>
-        <p>Paste your resume and preferences, and every internship gets a score from 0 to 100 with reasons.</p>
+        <p>Upload your resume and set your preferences, and every internship gets a score from 0 to 100 with reasons.</p>
         <button className="primary" onClick={onEditProfile}>Set up my profile</button>
       </div>
     )

@@ -23,6 +23,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-mail'
+    implementation 'org.apache.pdfbox:pdfbox:3.0.8' // reads the text of PDF resumes
     // Accounts: login sessions and bcrypt password hashing.
     implementation 'org.springframework.boot:spring-boot-starter-security'
 

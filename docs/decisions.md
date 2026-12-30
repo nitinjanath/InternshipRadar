@@ -362,3 +362,17 @@ without adding a router library for five tabs.
 
 **Unsaved profile edits are guarded.** The save bar says when there are unsaved changes, and leaving the tab or
 closing the page asks first, since losing a pasted resume is the most annoying mistake the app could allow.
+
+## Resume upload
+
+**Upload a file instead of pasting.** Everyone has a resume file; few want to copy its text by hand. The server
+reads the text and keeps only that: the file is never stored, so there's nothing extra to protect or delete.
+The text stays visible under "Check the text we read", because PDF extraction can garble columns or symbols.
+
+**Apache PDFBox for PDFs, nothing new for the rest.** PDFBox is the standard Java PDF library (added after
+asking). A Word .docx is a zip file whose text sits in `w:t` elements of `word/document.xml`, so the JDK's own
+zip and XML readers handle it, with DTDs switched off so a crafted file can't read server files.
+
+**The file's first bytes decide its type, not its name.** A PDF starts with `%PDF` and a .docx with `PK`, so a
+renamed file still works and a misnamed one gets a clear message. Uploads stop at 5 MB, and Tomcat reads past an
+over-size upload so the browser gets that message instead of a dropped connection.
