@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   STATUSES,
+  applicationsCsv,
   formatRate,
   isFollowUpDue,
   listApplications,
@@ -53,6 +54,12 @@ export default function ApplicationsPage({ onFindPostings }: { onFindPostings: (
             Changes save as you make them.
           </p>
         </div>
+        {apps.length > 0 && (
+          <button onClick={() => download(applicationsCsv(apps), `applications-${today}.csv`)}
+            title="Open it in Excel or Google Sheets">
+            Export CSV
+          </button>
+        )}
       </div>
       <section className="funnel">
         {STATUSES.map((s) => (
@@ -122,4 +129,13 @@ function Notes({ app, onSave }: { app: Application; onSave: (notes: string) => v
         onBlur={() => text !== app.notes && onSave(text)} />
     </label>
   )
+}
+
+/** Saves text as a file through the browser; nothing is uploaded. */
+function download(text: string, fileName: string) {
+  // The byte-order mark makes Excel read the file as UTF-8 (accents, “smart quotes”).
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' }))
+  const link = Object.assign(document.createElement('a'), { href: url, download: fileName })
+  link.click()
+  URL.revokeObjectURL(url)
 }

@@ -67,3 +67,30 @@ export function formatRate(rate: number | null): string {
 export function statusLabel(status: Status): string {
   return status[0].toUpperCase() + status.slice(1)
 }
+
+const CSV_COLUMNS: [string, (a: Application) => string][] = [
+  ['Company', (a) => a.company],
+  ['Role', (a) => a.title],
+  ['Location', (a) => a.location ?? ''],
+  ['Status', (a) => statusLabel(a.status)],
+  ['Applied on', (a) => a.appliedOn ?? ''],
+  ['Follow up on', (a) => a.followUpOn ?? ''],
+  ['Posting closed', (a) => (a.postingClosed ? 'yes' : 'no')],
+  ['Link', (a) => a.url ?? ''],
+  ['Notes', (a) => a.notes],
+]
+
+/**
+ * One CSV cell. Quotes when needed, and puts ' before text starting with = + - @ so a spreadsheet shows it
+ * instead of running it as a formula (a posting title is text from the internet).
+ */
+export function csvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
+
+/** Your applications as CSV for Excel or Google Sheets. Windows line ends, as spreadsheets expect. */
+export function applicationsCsv(apps: Application[]): string {
+  const rows = [CSV_COLUMNS.map(([name]) => name), ...apps.map((a) => CSV_COLUMNS.map(([, get]) => get(a)))]
+  return rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
+}

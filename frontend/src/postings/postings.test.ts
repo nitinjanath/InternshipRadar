@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  defaultFilters, fetchPostings, filtersChanged, ratingFilters, nextLabel, pageCount, postingsUrl, scoreClass, sourceKind, timeAgo,
+  defaultFilters, fetchPostings, filtersChanged, ratingFilters, skillCoverage, nextLabel, pageCount, postingsUrl, scoreClass, sourceKind, timeAgo,
   type PostingPage,
 } from './postings'
 
@@ -98,5 +98,16 @@ describe('filters', () => {
   it('rating mode shuffles and hides rated postings but keeps other filters', () => {
     const f = ratingFilters({ ...defaultFilters, company: 'Acme' })
     expect(f).toMatchObject({ sort: 'shuffled', unlabeledOnly: true, company: 'Acme' })
+  })
+})
+
+describe('skill coverage', () => {
+  it('is the share of named skills you have', () => {
+    expect(skillCoverage({ matched: ['Java', 'SQL', 'Git'], missing: ['AWS'] })).toBe(75)
+    expect(skillCoverage({ matched: [], missing: [] })).toBeNull()
+  })
+
+  it('puts hidden-only in the URL', () => {
+    expect(postingsUrl(0, 50, { ...defaultFilters, hiddenOnly: true })).toContain('hiddenOnly=true')
   })
 })

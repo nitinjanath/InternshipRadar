@@ -6,12 +6,14 @@ import LoginPage from './auth/LoginPage'
 import Logo from './Logo'
 import { logout, me, type Me } from './auth/auth'
 import HealthPage from './health/HealthPage'
+import HomePage from './home/HomePage'
 import PostingsPage from './postings/PostingsPage'
 import ProfilePage from './profile/ProfilePage'
 import { hashFor, tabFromHash, TABS, type Tab } from './tabs'
 import { rememberVisit } from './visits'
 
 const TAB_LABELS: Record<Tab, string> = {
+  home: 'Home',
   postings: 'Postings',
   applications: 'Applications',
   profile: 'Profile',
@@ -84,6 +86,7 @@ export default function App() {
         </div>
       </header>
       <main>
+        {tab === 'home' && <HomePage lastVisit={lastVisit} go={setTab} />}
         {tab === 'postings' && (
           <PostingsPage key={listVersion} lastVisit={lastVisit} onEditProfile={() => setTab('profile')} />
         )}

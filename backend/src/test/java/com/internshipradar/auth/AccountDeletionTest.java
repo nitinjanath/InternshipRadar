@@ -50,6 +50,7 @@ class AccountDeletionTest {
         long posting = jdbc.sql("SELECT id FROM postings LIMIT 1").query(Long.class).single();
         api.post(s, "/api/applications", Map.of("postingId", posting), String.class);
         api.put(s, "/api/labels/" + posting, Map.of("label", "good"), String.class);
+        api.put(s, "/api/postings/" + posting + "/hidden", null, String.class);
         api.put(s, "/api/autofill/details", ApplicantDetails.empty(), String.class);
         api.post(s, "/api/autofill/token", null, String.class);
         long id = jdbc.sql("SELECT id FROM users WHERE email = :e").param("e", email).query(Long.class).single();
@@ -86,7 +87,7 @@ class AccountDeletionTest {
         long adaId = jdbc.sql("SELECT id FROM users WHERE email = 'ada@example.com'").query(Long.class).single();
         long bobId = jdbc.sql("SELECT id FROM users WHERE email = 'bob@example.com'").query(Long.class).single();
         List<String> tables = userTables();
-        assertThat(tables).contains("profiles", "sessions", "matches", "applications", "alerts", "labels",
+        assertThat(tables).contains("profiles", "sessions", "matches", "applications", "alerts", "labels", "hidden_postings",
                 "applicant_details", "extension_tokens");
         for (String table : tables) {
             assertThat(rows(table, adaId)).as("Ada has data in " + table + " before").isPositive();

@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * minScore, newSince (only postings first seen after this time), internshipsOnly (default true).
  * Each posting also carries the user's application status for it, if they track it.
  * unlabeledOnly hides postings the user has labeled good or bad fit (R16).
+ * Postings the user marked "Not interested" are left out; hiddenOnly=true lists only those, to bring one back.
  * sort=score (default, best first), sort=newest, or sort=shuffled: a fixed random order for labeling, so
  * the labeled sample isn't picked by one scorer's ranking (which would make the comparison unfair).
  */
@@ -56,6 +57,7 @@ public class PostingController {
             JOIN sources s ON s.id = p.source_id
             LEFT JOIN applications a ON a.posting_id = p.id AND a.user_id = :user
             LEFT JOIN labels l ON l.posting_id = p.id AND l.user_id = :user
+            LEFT JOIN hidden_postings h ON h.posting_id = p.id AND h.user_id = :user
             WHERE (p.is_internship OR NOT :internshipsOnly)
               AND m.score >= :minScore
               AND (:company = '' OR c.name ILIKE :companyLike ESCAPE '\\')
@@ -63,6 +65,7 @@ public class PostingController {
               AND (:source = '' OR p.source_id = :source)
               AND (CAST(:newSince AS timestamptz) IS NULL OR p.first_seen_at > CAST(:newSince AS timestamptz))
               AND (NOT :unlabeledOnly OR l.label IS NULL)
+              AND (h.posting_id IS NOT NULL) = :hiddenOnly
             """;
 
     private final JdbcClient jdbc;
@@ -86,6 +89,7 @@ public class PostingController {
                      @RequestParam(defaultValue = "") String source,
                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant newSince,
                      @RequestParam(defaultValue = "false") boolean unlabeledOnly,
+                     @RequestParam(defaultValue = "false") boolean hiddenOnly,
                      @RequestParam(defaultValue = "score") @Pattern(regexp = "score|newest|shuffled") String sort) {
         // ORDER BY can't be a query parameter, so it's picked from fixed strings, never built from input.
         String orderBy = switch (sort) {
@@ -100,7 +104,7 @@ public class PostingController {
                        p.is_internship, p.posted_at, p.first_seen_at, m.score, m.reasons::text AS reasons,
                        a.status AS application_status, l.label
                 """ + FROM_AND_WHERE + " ORDER BY " + orderBy + " LIMIT :limit OFFSET :offset"),
-                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly)
+                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly, hiddenOnly)
                 .param("limit", size)
                 .param("offset", (long) page * size)
                 .query((rs, n) -> new PostingSummary(
@@ -120,7 +124,7 @@ public class PostingController {
                         rs.getString("label")))
                 .list();
         long total = bind(jdbc.sql("SELECT count(*) " + FROM_AND_WHERE),
-                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly)
+                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly, hiddenOnly)
                 .query(Long.class)
                 .single();
         return new Page(items, page, size, total, profiles.find(user.id()).isPresent());
@@ -128,8 +132,9 @@ public class PostingController {
 
     private JdbcClient.StatementSpec bind(JdbcClient.StatementSpec spec, CurrentUser user, boolean internshipsOnly,
                                           int minScore, String company, String location, String source,
-                                          Instant newSince, boolean unlabeledOnly) {
+                                          Instant newSince, boolean unlabeledOnly, boolean hiddenOnly) {
         return spec
+                .param("hiddenOnly", hiddenOnly)
                 .param("unlabeledOnly", unlabeledOnly)
                 .param("user", user.id())
                 .param("version", scorerVersion)

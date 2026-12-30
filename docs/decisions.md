@@ -376,3 +376,21 @@ zip and XML readers handle it, with DTDs switched off so a crafted file can't re
 **The file's first bytes decide its type, not its name.** A PDF starts with `%PDF` and a .docx with `PK`, so a
 renamed file still works and a misnamed one gets a clear message. Uploads stop at 5 MB, and Tomcat reads past an
 over-size upload so the browser gets that message instead of a dropped connection.
+
+## Home, posting details, Not interested, CSV export
+
+**Home answers "what should I do today?"** It reuses existing endpoints (postings with your alert threshold
+and last visit, applications, funnel, profile) instead of a new dashboard API, so there's no second copy of
+the ranking or follow-up rules to keep in step.
+
+**The skills gap only names vocabulary terms.** Missing skills come from the same list of technical terms the
+resume reader uses, so plain words in a description never appear as gaps; the company's own name is skipped
+(Figma at Figma). Matched skills come from your skills plus your resume, the same as the scorer.
+
+**Not interested is a table, not a label.** Labels (good/bad fit) measure the ranking and must stay unbiased;
+hiding is about your list. A separate `hidden_postings` table keeps the two apart, and like every user table it
+is deleted with the account, which the account-deletion test checks automatically.
+
+**CSV is made in the browser.** The page already has the applications, so it writes the file itself: no
+endpoint, nothing uploaded. Cells starting with `=`, `+`, `-` or `@` get a leading `'` so a posting title from
+the internet can't run as a spreadsheet formula, and a byte-order mark makes Excel read accents correctly.

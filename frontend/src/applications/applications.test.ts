@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRate, isFollowUpDue, localToday, statusChange, statusLabel } from './applications'
+import { applicationsCsv, csvCell, formatRate, isFollowUpDue, localToday, statusChange, statusLabel, type Application } from './applications'
 
 describe('localToday', () => {
   it('uses the local calendar date', () => {
@@ -39,5 +39,32 @@ describe('formatting', () => {
     expect(formatRate(4 / 6)).toBe('67%')
     expect(formatRate(null)).toBe('—')
     expect(statusLabel('interviewing')).toBe('Interviewing')
+  })
+})
+
+describe('CSV export', () => {
+  it('quotes cells with commas, quotes or line breaks', () => {
+    expect(csvCell('plain')).toBe('plain')
+    expect(csvCell('New York, NY')).toBe('"New York, NY"')
+    expect(csvCell('say "hi"')).toBe('"say ""hi"""')
+    expect(csvCell('line\nbreak')).toBe('"line\nbreak"')
+  })
+
+  it('stops spreadsheet formulas from running', () => {
+    expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`)
+    expect(csvCell('+1 555')).toBe("'+1 555")
+    expect(csvCell('@sum')).toBe("'@sum")
+  })
+
+  it('writes a header and one row per application', () => {
+    const app = {
+      company: 'Acme', title: 'SWE Intern', location: 'Austin, TX', status: 'applied', appliedOn: '2026-12-20',
+      followUpOn: null, postingClosed: false, url: 'https://acme.com/1', notes: 'Met at career fair',
+    } as unknown as Application
+    expect(applicationsCsv([app]).split('\r\n')).toEqual([
+      'Company,Role,Location,Status,Applied on,Follow up on,Posting closed,Link,Notes',
+      'Acme,SWE Intern,"Austin, TX",Applied,2026-12-20,,no,https://acme.com/1,Met at career fair',
+      '',
+    ])
   })
 })

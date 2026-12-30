@@ -11,11 +11,11 @@ compare with your own labels. It emails new strong matches (with a daily limit),
 funnel, drafts referral requests for you to send, and a Chrome extension fills application forms. You can
 delete your account and all its data at any time. It deploys to a free Oracle Cloud server: [docs/deploy.md](docs/deploy.md).
 
-![Ranked postings with reasons, Track and referral buttons](docs/screenshots/postings.png)
+![Home: new strong matches, follow-ups due, funnel and setup checklist](docs/screenshots/home.png)
 
-| Applications and funnel | Profile | Autofill |
+| Ranked postings | Details and skills gap | Applications and funnel |
 |---|---|---|
-| ![Applications](docs/screenshots/applications.png) | ![Profile](docs/screenshots/profile.png) | ![Autofill](docs/screenshots/autofill.png) |
+| ![Postings](docs/screenshots/postings.png) | ![Details](docs/screenshots/details.png) | ![Applications](docs/screenshots/applications.png) |
 
 ## How it fits together
 
@@ -78,7 +78,17 @@ Click **Track** on a posting to add it to **Applications**, where you set its st
 follow-ups that are due are highlighted. **+ Add a posting by hand** (top of Postings) covers any job the sources
 miss: paste its URL, company and title, and ideally the description so it can be scored well.
 
-**Referral drafts:** **Ask for a referral** under a posting shows a short message asking someone at the company
+**Home** is the first screen: new postings scoring at or above your alert threshold since your last visit,
+follow-ups due today, applications sent and response rate, and a checklist of what's left to set up.
+
+**Posting details:** click a posting's title for its full description, why it scored what it did, and a
+skills gap: the skills it names that you have (from your skills and resume) and the ones you don't, so you
+know what to put on your resume or learn. **Not interested** hides a posting for good (with Undo); tick
+**Show only postings I hid** to bring one back.
+
+**Export:** **Export CSV** on Applications downloads your tracker for Excel or Google Sheets.
+
+**Referral drafts:** **Ask for a referral** in a posting's details shows a short message asking someone at the company
 for a referral, filled from the posting, your profile and your Autofill details, with `[brackets]` for what
 the app can't know. Copy it, edit it, send it yourself: the app never sends anything to a person.
 

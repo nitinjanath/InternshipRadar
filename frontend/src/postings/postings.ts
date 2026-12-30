@@ -37,6 +37,7 @@ export interface Filters {
   source: string
   newSince: string | null
   unlabeledOnly: boolean
+  hiddenOnly: boolean // only postings you marked Not interested
   sort: 'score' | 'newest' | 'shuffled'
 }
 
@@ -48,6 +49,7 @@ export const defaultFilters: Filters = {
   source: '',
   newSince: null,
   unlabeledOnly: false,
+  hiddenOnly: false,
   sort: 'score',
 }
 
@@ -61,6 +63,7 @@ export function postingsUrl(page: number, size: number, filters: Filters = defau
   if (filters.source) params.set('source', filters.source)
   if (filters.newSince) params.set('newSince', filters.newSince)
   if (filters.unlabeledOnly) params.set('unlabeledOnly', 'true')
+  if (filters.hiddenOnly) params.set('hiddenOnly', 'true')
   if (filters.sort !== 'score') params.set('sort', filters.sort)
   return `/api/postings?${params}`
 }
@@ -135,3 +138,34 @@ export function filtersChanged(f: Filters): boolean {
  * favoured) and only postings you haven't rated yet; the other filters still apply.
  */
 export const ratingFilters = (f: Filters): Filters => ({ ...f, sort: 'shuffled', unlabeledOnly: true })
+
+/** One posting with its description and how your skills compare (GET /api/postings/{id}). */
+export interface PostingDetail {
+  id: number
+  title: string
+  company: string
+  location: string | null
+  url: string | null
+  internship: boolean
+  closed: boolean
+  postedAt: string | null
+  firstSeenAt: string
+  description: string | null
+  score: number | null
+  reasons: string[]
+  applicationStatus: string | null
+  hidden: boolean
+  skills: { matched: string[]; missing: string[] }
+}
+
+export const fetchPostingDetail = (id: number) => api<PostingDetail>(`/api/postings/${id}`)
+
+/** "Not interested": hide a posting from your list, or bring it back. */
+export const setHidden = (id: number, hidden: boolean) =>
+  api<void>(`/api/postings/${id}/hidden`, { method: hidden ? 'PUT' : 'DELETE' })
+
+/** Share of the skills a posting names that you have, as a whole percent; null if it names none. */
+export function skillCoverage(skills: { matched: string[]; missing: string[] }): number | null {
+  const total = skills.matched.length + skills.missing.length
+  return total === 0 ? null : Math.round((100 * skills.matched.length) / total)
+}

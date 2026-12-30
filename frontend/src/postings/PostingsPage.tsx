@@ -5,9 +5,9 @@ import { trackPosting } from '../applications/applications'
 import AddPostingForm from './AddPostingForm'
 import {
   defaultFilters, fetchLabelSummary, filtersChanged, ratingFilters, fetchPostings, nextLabel, pageCount, scoreClass, setLabel, sourceKind,
-  fetchReferral, timeAgo, type Filters, type Label, type LabelSummary, type PostingPage, type PostingSummary,
-  type ReferralDraft,
+  setHidden, timeAgo, type Filters, type Label, type LabelSummary, type PostingPage, type PostingSummary,
 } from './postings'
+import PostingDrawer, { type DrawerChange } from './PostingDrawer'
 
 const PAGE_SIZE = 50
 
@@ -21,7 +21,8 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
   const [notice, setNotice] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
   const [labels, setLabels] = useState<LabelSummary | null>(null)
-  const [referral, setReferral] = useState<{ postingId: number; draft: ReferralDraft } | null>(null)
+  const [openId, setOpenId] = useState<number | null>(null) // posting shown in the details panel
+  const [undo, setUndo] = useState<PostingSummary | null>(null) // last posting hidden, for Undo
   const [rating, setRating] = useState(false) // rating mode: Good fit / Bad fit on a shuffled sample
 
   useEffect(() => {
@@ -63,13 +64,36 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
     }
   }
 
-  async function toggleReferral(postingId: number) {
-    if (referral?.postingId === postingId) return setReferral(null)
+  // Hiding (or un-hiding, in the hidden view) takes the posting out of this list at once; Undo puts it back.
+  async function toggleHidden(posting: PostingSummary) {
     try {
-      setReferral({ postingId, draft: await fetchReferral(postingId) })
+      await setHidden(posting.id, !filters.hiddenOnly)
+      removeFromList(posting.id)
+      setUndo(filters.hiddenOnly ? null : posting)
     } catch (e) {
       setError((e as Error).message)
     }
+  }
+
+  async function undoHide() {
+    if (!undo) return
+    await setHidden(undo.id, false).catch((e: Error) => setError(e.message))
+    setUndo(null)
+    setReload((n) => n + 1)
+  }
+
+  function removeFromList(id: number) {
+    setData((d) => d && { ...d, items: d.items.filter((p) => p.id !== id), total: d.total - 1 })
+  }
+
+  function drawerChanged(change: DrawerChange) {
+    if (change.hidden !== undefined) {
+      setReload((n) => n + 1) // the panel hid or showed it: refresh the list behind
+      return
+    }
+    setData((d) => d && {
+      ...d, items: d.items.map((p) => (p.id === change.id ? { ...p, applicationStatus: change.applicationStatus ?? null } : p)),
+    })
   }
 
   const update = (change: Partial<Filters>) => {
@@ -117,6 +141,13 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
       </div>
       {adding && <AddPostingForm onAdded={added} onCancel={() => setAdding(false)} />}
       {notice && <p className="notice">{notice}</p>}
+      {undo && (
+        <p className="notice undo">
+          Hidden “{undo.title}” at {undo.company}. You won't see it in your list.
+          <button className="link-button" onClick={undoHide}>Undo</button>
+          <button className="link-button muted" onClick={() => setUndo(null)} aria-label="Dismiss">✕</button>
+        </p>
+      )}
 
       <section className="card toolbar">
         <div className="toolbar-row">
@@ -153,6 +184,11 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
             <input type="checkbox" checked={!filters.internshipsOnly}
               onChange={(e) => update({ internshipsOnly: !e.target.checked })} />
             Include non-internships
+          </label>
+          <label title="Postings you marked Not interested">
+            <input type="checkbox" checked={filters.hiddenOnly} disabled={rating}
+              onChange={(e) => (update({ hiddenOnly: e.target.checked }), setUndo(null))} />
+            Show only postings I hid
           </label>
           <span className="spacer" />
           {filtersChanged(filters) && (
@@ -205,7 +241,9 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
             </span>}
             <div className="posting-main">
               <div className="posting-title">
-                {p.url ? <a href={p.url} target="_blank" rel="noreferrer">{p.title}</a> : p.title}
+                <button className="title-button" onClick={() => setOpenId(p.id)} title="See details and how your skills compare">
+                  {p.title}
+                </button>
                 {isNewSince(p.firstSeenAt, lastVisit) && <span className="tag new">New</span>}
                 {!p.internship && <span className="tag muted-tag">not an internship</span>}
               </div>
@@ -225,10 +263,13 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
                 <button className="track" onClick={() => track(p.id)} title="Add to your Applications tab">+ Track</button>
               )}
               {!rating && (
-                <button className="link-button" onClick={() => toggleReferral(p.id)}
-                  title="A message asking someone at the company for a referral, for you to copy">
-                  {referral?.postingId === p.id ? 'Hide referral message' : 'Ask for a referral'}
-                </button>
+                <div className="row-buttons small">
+                  <button className="link-button" onClick={() => setOpenId(p.id)}>Details</button>
+                  <button className="link-button muted" onClick={() => toggleHidden(p)}
+                    title={filters.hiddenOnly ? 'Put it back in your list' : "Hide it; you won't see it again"}>
+                    {filters.hiddenOnly ? 'Show again' : 'Not interested'}
+                  </button>
+                </div>
               )}
               {rating && <div className="label-buttons" role="group" aria-label="Rate this posting">
                 <button className={p.label === 'good' ? 'label-good active' : 'label-good'} aria-pressed={p.label === 'good'}
@@ -237,10 +278,10 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
                   onClick={() => label(p, 'bad')} title="Bad fit for me (used to measure ranking)">Bad fit</button>
               </div>}
             </div>
-            {referral?.postingId === p.id && <ReferralBox draft={referral.draft} />}
           </li>
         ))}
       </ul>
+      {openId !== null && <PostingDrawer postingId={openId} onClose={() => setOpenId(null)} onChange={drawerChanged} />}
       {pages > 1 && (
         <nav className="pager">
           <button disabled={page === 0} onClick={() => goToPage(page - 1)}>← Previous</button>
@@ -249,24 +290,5 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
         </nav>
       )}
     </>
-  )
-}
-
-/** The referral draft under a posting: editable here, copied with one click, never sent by the app. */
-function ReferralBox({ draft }: { draft: ReferralDraft }) {
-  const [text, setText] = useState(draft.message)
-  const [copied, setCopied] = useState(false)
-  const copy = () => navigator.clipboard?.writeText(text).then(() => setCopied(true))
-  return (
-    <div className="referral">
-      <div className="referral-head">
-        <strong>{draft.subject}</strong>
-        <span className="hint">Fill in the [brackets], then send it yourself. Internship Radar never sends it.</span>
-      </div>
-      <textarea value={text} rows={10} onChange={(e) => { setText(e.target.value); setCopied(false) }} />
-      <div className="row-buttons">
-        <button onClick={copy}>{copied ? 'Copied' : 'Copy message'}</button>
-      </div>
-    </div>
   )
 }
