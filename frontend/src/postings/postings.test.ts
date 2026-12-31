@@ -5,8 +5,9 @@ import {
 } from './postings'
 
 describe('postingsUrl', () => {
-  it('leaves default filters out of the URL', () => {
-    expect(postingsUrl(2, 50)).toBe('/api/postings?page=2&size=50')
+  it('leaves default filters out of the URL, except the posted-within window', () => {
+    expect(postingsUrl(2, 50)).toBe('/api/postings?page=2&size=50&postedWithinDays=30')
+    expect(postingsUrl(2, 50, { ...defaultFilters, postedWithin: 0 })).toBe('/api/postings?page=2&size=50')
   })
 
   it('includes filters that are set', () => {
@@ -18,11 +19,12 @@ describe('postingsUrl', () => {
       location: 'New York',
       source: 'greenhouse:acme',
       newSince: '2027-01-15T12:00:00.000Z',
+      postedWithin: 7,
       sort: 'newest',
     })
     expect(url).toBe(
       '/api/postings?page=0&size=50&internshipsOnly=false&minScore=40&company=Acme&location=New+York' +
-        '&source=greenhouse%3Aacme&newSince=2027-01-15T12%3A00%3A00.000Z&sort=newest',
+        '&source=greenhouse%3Aacme&newSince=2027-01-15T12%3A00%3A00.000Z&postedWithinDays=7&sort=newest',
     )
   })
 })

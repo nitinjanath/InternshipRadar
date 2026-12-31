@@ -38,6 +38,7 @@ export interface Filters {
   newSince: string | null
   unlabeledOnly: boolean
   hiddenOnly: boolean // only postings you marked Not interested
+  postedWithin: number // days; 0 = any time
   sort: 'score' | 'newest' | 'shuffled'
 }
 
@@ -50,10 +51,21 @@ export const defaultFilters: Filters = {
   newSince: null,
   unlabeledOnly: false,
   hiddenOnly: false,
+  postedWithin: 30, // most listings stay up for months, so default to the last month
   sort: 'score',
 }
 
-/** Only parameters that differ from the defaults go in the URL, to keep it readable. */
+/** Choices for the "Posted" filter, in days (0 = any time). */
+export const POSTED_WITHIN: { days: number; label: string }[] = [
+  { days: 1, label: 'Past 24 hours' },
+  { days: 3, label: 'Past 3 days' },
+  { days: 7, label: 'Past week' },
+  { days: 30, label: 'Past month' },
+  { days: 90, label: 'Past 3 months' },
+  { days: 0, label: 'Any time' },
+]
+
+/** Only parameters that differ from the server's defaults go in the URL, to keep it readable. */
 export function postingsUrl(page: number, size: number, filters: Filters = defaultFilters): string {
   const params = new URLSearchParams({ page: String(page), size: String(size) })
   if (!filters.internshipsOnly) params.set('internshipsOnly', 'false')
@@ -64,6 +76,7 @@ export function postingsUrl(page: number, size: number, filters: Filters = defau
   if (filters.newSince) params.set('newSince', filters.newSince)
   if (filters.unlabeledOnly) params.set('unlabeledOnly', 'true')
   if (filters.hiddenOnly) params.set('hiddenOnly', 'true')
+  if (filters.postedWithin > 0) params.set('postedWithinDays', String(filters.postedWithin))
   if (filters.sort !== 'score') params.set('sort', filters.sort)
   return `/api/postings?${params}`
 }
@@ -169,3 +182,12 @@ export function skillCoverage(skills: { matched: string[]; missing: string[] }):
   const total = skills.matched.length + skills.missing.length
   return total === 0 ? null : Math.round((100 * skills.matched.length) / total)
 }
+
+/** When the sources were last read, and how many internships were posted in the last day and week. */
+export interface Freshness {
+  lastCheckedAt: string | null
+  postedLastDay: number
+  postedLastWeek: number
+}
+
+export const fetchFreshness = () => api<Freshness>('/api/postings/freshness')

@@ -419,3 +419,23 @@ switched off with one line under `disabled`.
 **Big companies with their own careers sites (Amazon, Google, Microsoft, Workday sites) are still left out.**
 They have no public jobs API, and reading their pages would mean scraping sites whose terms don't allow it
 (a non-goal). The Simplify and vanshb03 lists already include many of their internships.
+
+## Freshness: posted-within filter and "last checked" line
+
+**The postings list shows the past month by default.** Sources were already read every 30 minutes, but the
+community lists keep a job "active" for months, so most open listings were 1 to 6 months old and the
+best-match sort put old ones on top. A "Posted" filter (past 24 hours, 3 days, week, month, 3 months, any time)
+keeps the list current; a posting with no posted date counts from when we first saw it.
+
+**The cut-off is computed from the app's clock, not the database's `now()`.** The tests move a fake clock,
+and a filter that used the database time couldn't be tested that way.
+
+**A line under the page title says when sources were last checked and how many internships were posted in
+the last day and week.** It makes the background updates visible, so the list doesn't look stale between visits.
+
+**Alerts skip postings that are new to us but old.** Adding a source makes all of its listings "first seen
+today", including ones posted months ago; an alert now also needs the posted date (when known) inside the
+alert window, so adding a source never floods anyone's inbox.
+
+**Daily updates need the app to be running.** The scheduler runs inside the app, so on a laptop it only fetches
+while the app is open; on the server (docs/deploy.md) it runs around the clock.

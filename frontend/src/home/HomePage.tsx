@@ -4,6 +4,7 @@ import {
 } from '../applications/applications'
 import { loadDetails, type ApplicantDetails } from '../autofill/autofill'
 import PostingDrawer from '../postings/PostingDrawer'
+import FreshnessLine from '../postings/FreshnessLine'
 import { defaultFilters, fetchPostings, scoreClass, timeAgo, type PostingPage } from '../postings/postings'
 import { loadProfile, type Profile } from '../profile/profile'
 import type { Tab } from '../tabs'
@@ -56,6 +57,7 @@ export default function HomePage({ lastVisit, go }: Props) {
         <div>
           <h2>{greeting()}</h2>
           <p className="muted">Here's what needs your attention today.</p>
+          <FreshnessLine />
         </div>
       </div>
 

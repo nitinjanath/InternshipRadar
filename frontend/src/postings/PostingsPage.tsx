@@ -4,10 +4,11 @@ import { isNewSince } from '../visits'
 import { trackPosting } from '../applications/applications'
 import AddPostingForm from './AddPostingForm'
 import {
-  defaultFilters, fetchLabelSummary, filtersChanged, ratingFilters, fetchPostings, nextLabel, pageCount, scoreClass, setLabel, sourceKind,
+  defaultFilters, fetchLabelSummary, filtersChanged, POSTED_WITHIN, ratingFilters, fetchPostings, nextLabel, pageCount, scoreClass, setLabel, sourceKind,
   setHidden, timeAgo, type Filters, type Label, type LabelSummary, type PostingPage, type PostingSummary,
 } from './postings'
 import PostingDrawer, { type DrawerChange } from './PostingDrawer'
+import FreshnessLine from './FreshnessLine'
 
 const PAGE_SIZE = 50
 
@@ -136,6 +137,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
         <div>
           <h2>Your matches</h2>
           <p className="muted">Best fits first. Postings your profile's hard filters rule out aren't shown.</p>
+          <FreshnessLine />
         </div>
         {!adding && <button onClick={() => (setAdding(true), setNotice(null))}>+ Add a posting</button>}
       </div>
@@ -160,6 +162,10 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
             {sources.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
+          </select>
+          <select aria-label="Posted" value={filters.postedWithin}
+            onChange={(e) => update({ postedWithin: Number(e.target.value) })}>
+            {POSTED_WITHIN.map((o) => <option key={o.days} value={o.days}>{o.label}</option>)}
           </select>
           <select aria-label="Sort" value={rating ? 'shuffled' : filters.sort} disabled={rating}
             onChange={(e) => update({ sort: e.target.value as Filters['sort'] })}>
@@ -228,6 +234,9 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
           {rating ? <p>You've rated everything that matches these filters. Thank you!</p> : (
             <>
               <p>Nothing matches these filters.</p>
+              {filters.postedWithin > 0 && filters.postedWithin < 90 && (
+                <button className="link-button" onClick={() => update({ postedWithin: 90 })}>Look back 3 months instead</button>
+              )}
               {filtersChanged(filters) && <button onClick={() => (setFilters(defaultFilters), setPage(0))}>Clear filters</button>}
             </>
           )}

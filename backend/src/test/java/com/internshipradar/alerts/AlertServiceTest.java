@@ -131,6 +131,18 @@ class AlertServiceTest {
     }
 
     @Test
+    void aNewSourcesOldPostingsAreNotAlerted() {
+        // Found today, but the company posted it two months ago: not news to anyone.
+        ingest.run(new FakeSource("fake:new", List.of(new RawPosting("old", "Oldco", "Software Engineer Intern",
+                "New York, NY", "Description", "https://example.com/old", clock.instant().minus(Duration.ofDays(60))))),
+                true);
+        saveProfile(0, 20);
+
+        assertThat(alerts.runAll()).isEqualTo(15);
+        assertThat(mailer.sent().get(0).body()).doesNotContain("Oldco");
+    }
+
+    @Test
     void aFailedSendIsRecordedAndNotRetried() {
         saveProfile(0, 3);
         mailer.failWith(new IllegalStateException("SMTP server not reachable"));

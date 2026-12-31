@@ -1,5 +1,7 @@
 package com.internshipradar.postings;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -25,7 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * Shows postings from the visible_postings view (open, each job once) that passed the user's hard
  * filters, with the active scorer's score and reasons. Optional filters: company, location, source,
- * minScore, newSince (only postings first seen after this time), internshipsOnly (default true).
+ * minScore, newSince (only postings first seen after this time), internshipsOnly (default true),
+ * postedWithinDays (only postings posted in the last n days; 0 = any time). A posting without a posted
+ * date counts from when we first saw it.
  * Each posting also carries the user's application status for it, if they track it.
  * unlabeledOnly hides postings the user has labeled good or bad fit (R16).
  * Postings the user marked "Not interested" are left out; hiddenOnly=true lists only those, to bring one back.
@@ -64,6 +68,8 @@ public class PostingController {
               AND (:location = '' OR p.location ILIKE :locationLike ESCAPE '\\')
               AND (:source = '' OR p.source_id = :source)
               AND (CAST(:newSince AS timestamptz) IS NULL OR p.first_seen_at > CAST(:newSince AS timestamptz))
+              AND (CAST(:postedAfter AS timestamptz) IS NULL
+                   OR COALESCE(p.posted_at, p.first_seen_at) > CAST(:postedAfter AS timestamptz))
               AND (NOT :unlabeledOnly OR l.label IS NULL)
               AND (h.posting_id IS NOT NULL) = :hiddenOnly
             """;
@@ -71,9 +77,11 @@ public class PostingController {
     private final JdbcClient jdbc;
     private final ProfileStore profiles;
     private final String scorerVersion;
+    private final Clock clock;
 
-    public PostingController(JdbcClient jdbc, ProfileStore profiles, RadarProperties props) {
+    public PostingController(JdbcClient jdbc, ProfileStore profiles, RadarProperties props, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
         this.profiles = profiles;
         this.scorerVersion = props.scoring().activeVersion();
     }
@@ -90,6 +98,7 @@ public class PostingController {
                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant newSince,
                      @RequestParam(defaultValue = "false") boolean unlabeledOnly,
                      @RequestParam(defaultValue = "false") boolean hiddenOnly,
+                     @RequestParam(defaultValue = "0") @Min(0) @Max(365) int postedWithinDays,
                      @RequestParam(defaultValue = "score") @Pattern(regexp = "score|newest|shuffled") String sort) {
         // ORDER BY can't be a query parameter, so it's picked from fixed strings, never built from input.
         String orderBy = switch (sort) {
@@ -104,7 +113,8 @@ public class PostingController {
                        p.is_internship, p.posted_at, p.first_seen_at, m.score, m.reasons::text AS reasons,
                        a.status AS application_status, l.label
                 """ + FROM_AND_WHERE + " ORDER BY " + orderBy + " LIMIT :limit OFFSET :offset"),
-                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly, hiddenOnly)
+                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly, hiddenOnly,
+                postedWithinDays)
                 .param("limit", size)
                 .param("offset", (long) page * size)
                 .query((rs, n) -> new PostingSummary(
@@ -124,7 +134,8 @@ public class PostingController {
                         rs.getString("label")))
                 .list();
         long total = bind(jdbc.sql("SELECT count(*) " + FROM_AND_WHERE),
-                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly, hiddenOnly)
+                user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly, hiddenOnly,
+                postedWithinDays)
                 .query(Long.class)
                 .single();
         return new Page(items, page, size, total, profiles.find(user.id()).isPresent());
@@ -132,8 +143,11 @@ public class PostingController {
 
     private JdbcClient.StatementSpec bind(JdbcClient.StatementSpec spec, CurrentUser user, boolean internshipsOnly,
                                           int minScore, String company, String location, String source,
-                                          Instant newSince, boolean unlabeledOnly, boolean hiddenOnly) {
+                                          Instant newSince, boolean unlabeledOnly, boolean hiddenOnly,
+                                          int postedWithinDays) {
         return spec
+                .param("postedAfter", postedWithinDays == 0 ? null
+                        : Db.ts(clock.instant().minus(Duration.ofDays(postedWithinDays))))
                 .param("hiddenOnly", hiddenOnly)
                 .param("unlabeledOnly", unlabeledOnly)
                 .param("user", user.id())
@@ -146,6 +160,29 @@ public class PostingController {
                 .param("locationLike", like(location))
                 .param("source", source.strip())
                 .param("newSince", Db.ts(newSince));
+    }
+
+    /**
+     * How fresh the list is, for the line above the postings: when the sources were last read
+     * successfully, and how many internships were posted in the last day and week.
+     */
+    public record Freshness(Instant lastCheckedAt, long postedLastDay, long postedLastWeek) {
+    }
+
+    @GetMapping("/api/postings/freshness")
+    public Freshness freshness() {
+        Instant lastChecked = jdbc.sql("SELECT max(last_success_at) AS t FROM sources")
+                .query((rs, n) -> Db.instant(rs, "t")).single();
+        Instant now = clock.instant();
+        return jdbc.sql("""
+                SELECT count(*) FILTER (WHERE COALESCE(posted_at, first_seen_at) > :dayAgo),
+                       count(*) FILTER (WHERE COALESCE(posted_at, first_seen_at) > :weekAgo)
+                FROM visible_postings WHERE is_internship
+                """)
+                .param("dayAgo", Db.ts(now.minus(Duration.ofDays(1))))
+                .param("weekAgo", Db.ts(now.minus(Duration.ofDays(7))))
+                .query((rs, n) -> new Freshness(lastChecked, rs.getLong(1), rs.getLong(2)))
+                .single();
     }
 
     /** "%text%" for ILIKE, with %, _ and \ escaped so they're matched literally. */

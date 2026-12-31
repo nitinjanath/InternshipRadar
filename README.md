@@ -6,7 +6,8 @@ emails you about strong matches, and tracks your applications. Built one slice a
 
 **Status:** Slice 7, version 1 complete. Every 30 minutes it fetches the company boards and GitHub
 internship lists in `config/companies.yml` (you can also add any posting by hand), hides closed postings and
-cross-source duplicates, and ranks the internships for each user with reasons, using two scorers you can
+cross-source duplicates, and ranks the internships for each user with reasons (by default only those
+posted in the past month; a "Posted" filter goes from the past 24 hours to any time), using two scorers you can
 compare with your own labels. It emails new strong matches (with a daily limit), tracks applications with a
 funnel, drafts referral requests for you to send, and a Chrome extension fills application forms. You can
 delete your account and all its data at any time. It deploys to a free Oracle Cloud server: [docs/deploy.md](docs/deploy.md).

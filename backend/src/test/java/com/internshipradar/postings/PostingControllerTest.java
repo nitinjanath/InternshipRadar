@@ -13,6 +13,7 @@ import com.internshipradar.TestApi;
 import com.internshipradar.TestClockConfig.MutableClock;
 import com.internshipradar.ingest.FakeSource;
 import com.internshipradar.ingest.IngestService;
+import com.internshipradar.ingest.RawPosting;
 import com.internshipradar.profile.Profile;
 import com.internshipradar.scoring.MatchService;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,6 +91,32 @@ class PostingControllerTest {
         assertThat(titles(list("")).get(0)).isEqualTo("Java Intern");
         // % and _ are matched literally, not as wildcards.
         assertThat(list("?company=%25").total()).isZero();
+    }
+
+    @Test
+    void filtersByWhenAPostingWasPostedAndReportsFreshness() {
+        Instant now = clock.instant();
+        ingest.run(new FakeSource("fake:a", List.of(
+                dated("1", "Fresh Intern", now.minus(Duration.ofHours(5))),
+                dated("2", "Last Week Intern", now.minus(Duration.ofDays(5))),
+                dated("3", "Old Intern", now.minus(Duration.ofDays(120))),
+                posting("4", "Acme", "Undated Intern"))), true); // counts from first seen: now
+
+        assertThat(titles(list("?postedWithinDays=1&sort=newest"))).containsExactly("Undated Intern", "Fresh Intern");
+        assertThat(list("?postedWithinDays=30").total()).isEqualTo(3);
+        assertThat(list("").total()).isEqualTo(4); // 0 / missing = any time
+        assertThat(api.get(me, "/api/postings?postedWithinDays=400", String.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+
+        PostingController.Freshness fresh =
+                api.get(me, "/api/postings/freshness", PostingController.Freshness.class).getBody();
+        assertThat(fresh.postedLastDay()).isEqualTo(2);
+        assertThat(fresh.postedLastWeek()).isEqualTo(3);
+        assertThat(fresh.lastCheckedAt()).isEqualTo(now);
+    }
+
+    private static RawPosting dated(String id, String title, Instant postedAt) {
+        return new RawPosting(id, "Acme", title, "New York, NY", "Description", "https://example.com/" + id, postedAt);
     }
 
     private static List<String> titles(PostingController.Page page) {

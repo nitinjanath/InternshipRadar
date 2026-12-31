@@ -64,7 +64,8 @@ radar:
     from: ${MAIL_FROM:Internship Radar <radar@localhost>}
     # Link to the app put at the bottom of each email.
     app-url: ${APP_URL:http://localhost:8080}
-    # Only postings first seen this recently are alerted, so a new profile doesn't email old postings.
+    # Only postings first seen (and posted) this recently are alerted, so a new profile or a new source
+    # doesn't email old postings.
     new-within: ${ALERT_NEW_WITHIN:P3D}
   ai:
     # Claude API key for drafting answers to application questions. Empty = drafts switched off.
