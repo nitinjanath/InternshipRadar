@@ -127,6 +127,13 @@ public class MatchService {
     }
 
     private void rescore(long userId, Profile profile, List<Posting> postings, List<Scorer> ready) {
+        // Profiles were read before the slow scorer preparation, so the account may have been deleted since.
+        // FOR KEY SHARE also stops it being deleted until this transaction ends, so the inserts can't fail.
+        boolean stillThere = jdbc.sql("SELECT 1 FROM users WHERE id = :user FOR KEY SHARE")
+                .param("user", userId).query().listOfRows().size() == 1;
+        if (!stillThere) {
+            return;
+        }
         Instant now = clock.instant();
         for (Scorer scorer : ready) {
             List<Object[]> rows = new ArrayList<>();

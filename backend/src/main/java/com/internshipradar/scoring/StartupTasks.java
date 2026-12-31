@@ -26,8 +26,13 @@ public class StartupTasks {
 
     @EventListener(ApplicationReadyEvent.class)
     public void run() {
-        int changed = recomputer.recomputeAll();
-        log.info("Recomputed internship flags and dedupe keys: {} postings changed", changed);
-        matches.rescoreAll();
+        // A failure here is logged, not thrown: the app should still start, and the next fetch run re-scores.
+        try {
+            int changed = recomputer.recomputeAll();
+            log.info("Recomputed internship flags and dedupe keys: {} postings changed", changed);
+            matches.rescoreAll();
+        } catch (RuntimeException e) {
+            log.error("Start-up re-scoring failed; the next fetch run will try again", e);
+        }
     }
 }

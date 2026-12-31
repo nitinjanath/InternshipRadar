@@ -3,6 +3,8 @@ package com.internshipradar.scoring;
 import static com.internshipradar.ingest.FakeSource.posting;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 
 import com.internshipradar.DatabaseCleaner;
@@ -12,11 +14,14 @@ import com.internshipradar.ingest.FakeSource;
 import com.internshipradar.ingest.IngestService;
 import com.internshipradar.postings.PostingController;
 import com.internshipradar.profile.Profile;
+import com.internshipradar.profile.ProfileStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Acceptance checks for R9 and R10 through the API. */
 @IntegrationTest
@@ -26,6 +31,10 @@ class ScoringIntegrationTest {
     @Autowired JdbcClient jdbc;
     @Autowired IngestService ingest;
     @Autowired MatchService matches;
+    @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired TransactionTemplate tx;
+    @Autowired ProfileStore profiles;
+    @Autowired Clock clock;
 
     TestApi api;
     TestApi.Session me;
@@ -39,6 +48,38 @@ class ScoringIntegrationTest {
                 posting("1", "Acme", "Java Intern", "New York, NY"),
                 posting("2", "Globex", "Sales Intern", "New York, NY"),
                 posting("3", "Initech", "Python Intern", "Austin, TX"))), true);
+    }
+
+    @Test
+    void anAccountDeletedWhileScorersPrepareIsSkippedNotAnError() {
+        api.saveProfile(me, profile(List.of(), List.of()));
+        TestApi.Session other = api.register("other@example.com");
+        api.saveProfile(other, profile(List.of(), List.of()));
+        long otherId = jdbc.sql("SELECT id FROM users WHERE email = 'other@example.com'").query(Long.class).single();
+
+        // Preparing embeddings can take a minute; this scorer deletes an account during that time.
+        Scorer deletesDuringPrepare = new Scorer() {
+            @Override
+            public boolean prepare(List<Posting> postings, Collection<Profile> forProfiles) {
+                jdbc.sql("DELETE FROM users WHERE id = :id").param("id", otherId).update();
+                return true;
+            }
+
+            @Override
+            public ScoreResult score(Profile profile, Posting posting) {
+                return new KeywordScorerV1().score(profile, posting);
+            }
+
+            @Override
+            public String version() {
+                return "keyword-v1";
+            }
+        };
+        new MatchService(jdbc, jdbcTemplate, tx, profiles, List.of(deletesDuringPrepare), clock).rescoreAll();
+
+        assertThat(jdbc.sql("SELECT count(*) FROM matches WHERE user_id = :id").param("id", otherId)
+                .query(Integer.class).single()).isZero();
+        assertThat(scores()).hasSize(3); // my scores were still written
     }
 
     @Test

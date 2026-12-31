@@ -439,3 +439,8 @@ alert window, so adding a source never floods anyone's inbox.
 
 **Daily updates need the app to be running.** The scheduler runs inside the app, so on a laptop it only fetches
 while the app is open; on the server (docs/deploy.md) it runs around the clock.
+
+**Re-scoring skips accounts deleted while it ran.** Profiles are read before the scorers prepare (computing
+embeddings can take a minute), so an account deleted in between made the inserts fail, and at start-up that
+stopped the app. Each user's row is now re-checked and locked (`FOR KEY SHARE`) before their scores are
+written, and a start-up re-score failure is logged instead of stopping the app.
