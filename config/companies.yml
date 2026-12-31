@@ -4,14 +4,22 @@
 #   https://job-boards.greenhouse.io/asana  ->  asana
 # To check one works: https://boards-api.greenhouse.io/v1/boards/<token>/jobs
 #
+# lever / ashby: board name: company name. The board name is the last part of a board URL such as
+#   https://jobs.lever.co/palantir  or  https://jobs.ashbyhq.com/openai
+# These APIs don't send the company's name, so you give it here (it is used to spot the same job on
+# two sources). To check a board works:
+#   https://api.lever.co/v0/postings/<name>?mode=json
+#   https://api.ashbyhq.com/posting-api/job-board/<name>
+#
 # disabled: source ids to switch off without deleting them, e.g. greenhouse:databricks
 #
 # Note: some big companies (Amazon, Google, Microsoft, Apple, Meta) run their own careers sites
-# instead of Greenhouse or Lever, so they can't be added here.
+# instead of Greenhouse, Lever or Ashby, so they can't be added here; the GitHub lists cover many of them.
 
 greenhouse:
   - affirm
   - airbnb
+  - anthropic
   - asana
   - brex
   - cloudflare
@@ -20,20 +28,51 @@ greenhouse:
   - datadog
   - dropbox
   - duolingo
+  - elastic
   - figma
   - instacart
   - lyft
+  - mongodb
+  - nuro
+  - okta
   - pinterest
+  - point72
   - robinhood
   - roblox
   - samsara
   - scaleai
+  - spacex
+  - stripe
+  - toast
+  - twilio
   - twitch
   - verkada
+  - waymo
+
+lever:
+  matchgroup: Match Group
+  palantir: Palantir
+  veeva: Veeva Systems
+  zoox: Zoox
+
+ashby:
+  cohere: Cohere
+  harvey: Harvey
+  modal: Modal
+  notion: Notion
+  openai: OpenAI
+  perplexity: Perplexity
+  plaid: Plaid
+  ramp: Ramp
+  sierra: Sierra
+  snowflake: Snowflake
 
 # Public GitHub internship lists (owner/repo). The repo must keep its rows in .github/scripts/listings.json,
-# the format the community lists use. vanshb03/Summer2027-Internships is MIT-licensed and credited in the README.
+# the format the community lists use. Both are credited in the README: vanshb03's is MIT-licensed;
+# SimplifyJobs (Pitt CSC & Simplify) is the largest list and states no licence, so we only read its facts
+# (company, title, place, link) and send applicants to the company's own page.
 github_lists:
   - vanshb03/Summer2027-Internships
+  - SimplifyJobs/Summer2027-Internships
 
 disabled: []

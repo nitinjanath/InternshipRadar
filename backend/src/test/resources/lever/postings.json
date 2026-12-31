@@ -1,0 +1,16 @@
+[
+  {
+    "id": "aaaa-1111", "text": "Software Engineer Intern", "workplaceType": "hybrid",
+    "categories": {"commitment": "Internship", "location": "New York, NY", "allLocations": ["New York, NY", "Denver, CO"]},
+    "descriptionPlain": "Build data tools with our engineers.",
+    "lists": [{"text": "What you'll do", "content": "<li>Write Java &amp; TypeScript</li><li>Ship features</li>"}],
+    "additionalPlain": "We sponsor visas.",
+    "hostedUrl": "https://jobs.lever.co/acme/aaaa-1111", "createdAt": 1798540000123
+  },
+  {
+    "id": "bbbb-2222", "text": "Forward Deployed Engineer", "workplaceType": "remote",
+    "categories": {"location": "United States"},
+    "hostedUrl": "", "createdAt": 0
+  },
+  {"id": "", "text": "No id, skipped"}
+]

@@ -1,0 +1,16 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "1111-aaaa", "title": "Research Intern", "isListed": true, "isRemote": false,
+      "location": "San Francisco", "secondaryLocations": [{"location": "Seattle"}, {"location": "san francisco"}],
+      "descriptionPlain": "Train models in Python.", "jobUrl": "https://jobs.ashbyhq.com/acme/1111-aaaa",
+      "publishedAt": "2026-12-19T06:47:34.720+00:00"
+    },
+    {
+      "id": "2222-bbbb", "title": "Data Engineer", "isListed": true, "isRemote": true,
+      "location": "", "secondaryLocations": [], "descriptionPlain": "", "jobUrl": "", "publishedAt": "not a date"
+    },
+    {"id": "3333-cccc", "title": "Unlisted Intern", "isListed": false, "location": "Remote"}
+  ]
+}

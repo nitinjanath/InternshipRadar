@@ -99,4 +99,20 @@ class GitHubListSourceTest {
         body = "404: Not Found";
         assertThatThrownBy(() -> source().fetch()).isInstanceOf(SourceException.class).hasMessageContaining("404");
     }
+
+    @Test
+    void readsTheSimplifyListFormatWithTermsAndCategory() throws SourceException {
+        body = """
+                [{"id": "s-1", "company_name": "Acme", "title": "ML Intern", "locations": ["Remote in USA"],
+                  "url": "https://example.com/ml", "date_posted": 1798540000, "active": true, "is_visible": true,
+                  "terms": ["Summer 2027", "N/A", "Fall 2027"], "category": "Data Science, AI & Machine Learning",
+                  "sponsorship": "Offers Sponsorship"}]
+                """;
+        RawPosting ml = source().fetch().get(0);
+        assertThat(ml.descriptionText())
+                .contains("Season: Summer 2027, Fall 2027.")
+                .contains("Category: Data Science, AI & Machine Learning.")
+                .contains("Sponsorship: Offers Sponsorship.")
+                .doesNotContain("N/A");
+    }
 }

@@ -22,7 +22,7 @@ delete your account and all its data at any time. It deploys to a free Oracle Cl
 ```mermaid
 flowchart LR
     subgraph Sources["Public sources"]
-        GH["Greenhouse boards<br/>(config/companies.yml)"]
+        GH["Greenhouse, Lever and Ashby boards<br/>(config/companies.yml)"]
         GL["GitHub internship lists"]
         MA["Added by hand"]
     end
@@ -218,6 +218,11 @@ docs/       decisions.md: one short entry per design choice
 
 ## Credits
 
-- Job postings from companies' public [Greenhouse job boards](https://developers.greenhouse.io/job-board.html).
+- Job postings from companies' public [Greenhouse](https://developers.greenhouse.io/job-board.html),
+  [Lever](https://github.com/lever/postings-api) and
+  [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api) job board APIs.
 - Internship listings from [vanshb03/Summer2027-Internships](https://github.com/vanshb03/Summer2027-Internships),
   maintained by Vansh Bataviya and the CSCareers community, used under its MIT licence. Thank you!
+- Internship listings from [SimplifyJobs/Summer2027-Internships](https://github.com/SimplifyJobs/Summer2027-Internships),
+  maintained by the Pitt Computer Science Club and Simplify. Only the facts (company, title, place, link) are
+  read, and every posting links to the company's own page. Thank you!

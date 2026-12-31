@@ -1,5 +1,6 @@
 package com.internshipradar.ingest;
 
+import java.util.List;
 import java.util.Locale;
 
 import org.springframework.web.util.HtmlUtils;
@@ -44,6 +45,19 @@ public final class Text {
                 .strip();
         s = s.replaceAll("( (inc|incorporated|llc|ltd|limited|corp|corporation|co|plc|gmbh))+$", "");
         return s.strip();
+    }
+
+    /** null for a blank string, otherwise the string without surrounding spaces. */
+    public static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
+    }
+
+    /** Add a place to a location list unless it is blank or already there (case ignored). */
+    public static void addPlace(List<String> places, String place) {
+        String p = place == null ? "" : place.strip();
+        if (!p.isEmpty() && places.stream().noneMatch(p::equalsIgnoreCase)) {
+            places.add(p);
+        }
     }
 
     /** Keep stored error text and raw responses to a sensible size. */

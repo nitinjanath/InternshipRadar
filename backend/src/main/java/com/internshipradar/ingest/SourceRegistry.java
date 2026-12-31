@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.internshipradar.config.RadarProperties;
+import com.internshipradar.ingest.ashby.AshbySource;
 import com.internshipradar.ingest.github.GitHubListSource;
 import com.internshipradar.ingest.greenhouse.GreenhouseSource;
+import com.internshipradar.ingest.lever.LeverSource;
 import org.springframework.stereotype.Component;
 
 /**
@@ -30,15 +32,13 @@ public class SourceRegistry {
 
     public List<Entry> currentSources() {
         CompaniesFile companies = CompaniesFile.load(Path.of(props.companiesFile()));
-        List<Entry> entries = new ArrayList<>();
-        for (String token : companies.greenhouseTokens()) {
-            PostingSource source = new GreenhouseSource(token, http);
-            entries.add(new Entry(source, !companies.disabledSourceIds().contains(source.id())));
-        }
-        for (String repo : companies.githubLists()) {
-            PostingSource source = new GitHubListSource(repo, http);
-            entries.add(new Entry(source, !companies.disabledSourceIds().contains(source.id())));
-        }
-        return entries;
+        List<PostingSource> sources = new ArrayList<>();
+        companies.greenhouseTokens().forEach(token -> sources.add(new GreenhouseSource(token, http)));
+        companies.leverSites().forEach((site, company) -> sources.add(new LeverSource(site, company, http)));
+        companies.ashbyBoards().forEach((board, company) -> sources.add(new AshbySource(board, company, http)));
+        companies.githubLists().forEach(repo -> sources.add(new GitHubListSource(repo, http)));
+        return sources.stream()
+                .map(source -> new Entry(source, !companies.disabledSourceIds().contains(source.id())))
+                .toList();
     }
 }

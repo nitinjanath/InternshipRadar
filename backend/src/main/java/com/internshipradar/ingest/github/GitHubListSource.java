@@ -13,12 +13,13 @@ import com.internshipradar.ingest.RawPosting;
 import com.internshipradar.ingest.SourceException;
 
 /**
- * A community-maintained internship list on GitHub, such as vanshb03/Summer2027-Internships (MIT licence).
+ * A community-maintained internship list on GitHub, such as vanshb03/Summer2027-Internships (MIT licence)
+ * or SimplifyJobs/Summer2027-Internships.
  *
  * These repos keep their rows in .github/scripts/listings.json (the README table is generated from it),
  * so we read that file instead of parsing markdown. It is a JSON array of objects like
  * {"id", "company_name", "title", "locations": [...], "url", "date_posted": epoch seconds,
- * "active", "is_visible", "season", "sponsorship"}. Checked Dec 2026. "HEAD" in the URL means the repo's
+ * "active", "is_visible", "season" or "terms", "category", "sponsorship"}. Checked Dec 2026. "HEAD" in the URL means the repo's
  * default branch. Rows marked inactive or hidden are skipped, so they close after three fetches (R4).
  */
 public class GitHubListSource implements PostingSource {
@@ -108,14 +109,32 @@ public class GitHubListSource implements PostingSource {
     private String description(JsonNode row) {
         StringBuilder b = new StringBuilder("Listed on the GitHub internship list ").append(repo).append('.');
         String season = row.path("season").asText("").strip();
+        if (season.isEmpty()) {
+            season = joined(row.path("terms")); // Simplify's list writes ["Summer 2027", ...] instead
+        }
         if (!season.isEmpty()) {
             b.append(" Season: ").append(season).append('.');
+        }
+        String category = row.path("category").asText("").strip();
+        if (!category.isEmpty()) {
+            b.append(" Category: ").append(category).append('.');
         }
         String sponsorship = row.path("sponsorship").asText("").strip();
         if (!sponsorship.isEmpty() && !sponsorship.equalsIgnoreCase("Other")) {
             b.append(" Sponsorship: ").append(sponsorship).append('.');
         }
         return b.toString();
+    }
+
+    private static String joined(JsonNode array) {
+        List<String> parts = new ArrayList<>();
+        for (JsonNode item : array) {
+            String p = item.asText("").strip();
+            if (!p.isEmpty() && !p.equalsIgnoreCase("N/A")) {
+                parts.add(p);
+            }
+        }
+        return String.join(", ", parts);
     }
 
     private static Instant epochSeconds(JsonNode node) {

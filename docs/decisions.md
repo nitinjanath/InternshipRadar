@@ -394,3 +394,28 @@ is deleted with the account, which the account-deletion test checks automaticall
 **CSV is made in the browser.** The page already has the applications, so it writes the file itself: no
 endpoint, nothing uploaded. Cells starting with `=`, `+`, `-` or `@` get a leading `'` so a posting title from
 the internet can't run as a spreadsheet formula, and a byte-order mark makes Excel read accents correctly.
+
+## More sources: Lever, Ashby and the Simplify list
+
+**Lever and Ashby are two more `PostingSource` classes, like Greenhouse.** Many companies (Palantir, Zoox,
+OpenAI, Ramp, Snowflake) post only on these, and both offer public, documented JSON APIs meant for showing
+jobs on other sites, so no scraping is needed. Each board is its own source (`lever:palantir`, `ashby:openai`),
+so the scheduler, backoff, health page and source filter needed no changes.
+
+**Lever and Ashby boards map a board name to a company name in companies.yml.** Their APIs don't send the
+company's name, and the name matters: duplicate detection compares companies across sources, so
+`matchgroup` would never match "Match Group" on a GitHub list. A plain list still works and uses the board name.
+
+**Remote jobs get "Remote" added to their places.** Lever and Ashby flag remote work in a separate field
+instead of the location text, and LocationMatcher only reads the text, so a remote-friendly user would
+otherwise miss them.
+
+**The SimplifyJobs list is read with the existing GitHub list source.** It uses the same listings.json format,
+with "terms" instead of "season" and an extra "category", which now go into the description so scoring sees
+them ("N/A" terms are skipped). It shares no links with the vanshb03 list and more than doubles the internships.
+It states no licence, so the app stores only facts and always sends people to the company's page; it can be
+switched off with one line under `disabled`.
+
+**Big companies with their own careers sites (Amazon, Google, Microsoft, Workday sites) are still left out.**
+They have no public jobs API, and reading their pages would mean scraping sites whose terms don't allow it
+(a non-goal). The Simplify and vanshb03 lists already include many of their internships.
