@@ -370,3 +370,22 @@ a.button.primary:hover { background: var(--accent-strong); }
 .freshness strong { color: var(--text, inherit); }
 .freshness .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good);
   box-shadow: 0 0 0 3px var(--good-soft); }
+
+/* "I applied": the main action on a posting */
+button.applied-btn { background: var(--good); border-color: var(--good); color: #fff; font-weight: 600; }
+button.applied-btn:hover { background: #166534; border-color: #166534; }
+.drawer-tracked { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.75rem 0 0;
+  color: var(--muted); font-size: 0.875rem; }
+.ask-applied { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem; border: 1px solid #bbf7d0; border-radius: 10px; background: var(--good-soft); font-size: 0.9rem; }
+.ask-applied span { flex: 1 1 16rem; }
+
+/* Applications: the status counts double as filters */
+.funnel { grid-template-columns: repeat(8, 1fr); }
+.funnel button.stat { font: inherit; color: inherit; cursor: pointer; }
+.funnel button.stat:hover { border-color: var(--accent); }
+.funnel button.stat.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); background: var(--accent-soft); }
+.app-foot { display: flex; justify-content: flex-end; margin-top: 0.4rem; }
+@media (max-width: 720px) {
+  .funnel { grid-template-columns: repeat(4, 1fr); }
+}

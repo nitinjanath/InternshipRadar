@@ -143,6 +143,16 @@ class AlertServiceTest {
     }
 
     @Test
+    void postingsIAlreadyTrackAreNotAlerted() {
+        long first = jdbc.sql("SELECT id FROM postings WHERE external_id = '1'").query(Long.class).single();
+        api.post(me, "/api/applications", java.util.Map.of("postingId", first, "status", "applied"), String.class);
+        saveProfile(0, 20);
+
+        assertThat(alerts.runAll()).isEqualTo(14);
+        assertThat(alertedTitles()).doesNotContain("Software Engineer Intern 1");
+    }
+
+    @Test
     void aFailedSendIsRecordedAndNotRetried() {
         saveProfile(0, 3);
         mailer.failWith(new IllegalStateException("SMTP server not reachable"));

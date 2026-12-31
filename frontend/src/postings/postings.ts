@@ -39,6 +39,7 @@ export interface Filters {
   unlabeledOnly: boolean
   hiddenOnly: boolean // only postings you marked Not interested
   postedWithin: number // days; 0 = any time
+  includeTracked: boolean // postings you applied to or saved; they normally live on the Applications tab
   sort: 'score' | 'newest' | 'shuffled'
 }
 
@@ -51,6 +52,7 @@ export const defaultFilters: Filters = {
   newSince: null,
   unlabeledOnly: false,
   hiddenOnly: false,
+  includeTracked: false,
   postedWithin: 30, // most listings stay up for months, so default to the last month
   sort: 'score',
 }
@@ -76,6 +78,7 @@ export function postingsUrl(page: number, size: number, filters: Filters = defau
   if (filters.newSince) params.set('newSince', filters.newSince)
   if (filters.unlabeledOnly) params.set('unlabeledOnly', 'true')
   if (filters.hiddenOnly) params.set('hiddenOnly', 'true')
+  if (filters.includeTracked) params.set('includeTracked', 'true')
   if (filters.postedWithin > 0) params.set('postedWithinDays', String(filters.postedWithin))
   if (filters.sort !== 'score') params.set('sort', filters.sort)
   return `/api/postings?${params}`
@@ -150,7 +153,7 @@ export function filtersChanged(f: Filters): boolean {
  * Rating mode: a fair sample for measuring the ranking. Shuffled order (so neither scorer's top list is
  * favoured) and only postings you haven't rated yet; the other filters still apply.
  */
-export const ratingFilters = (f: Filters): Filters => ({ ...f, sort: 'shuffled', unlabeledOnly: true })
+export const ratingFilters = (f: Filters): Filters => ({ ...f, sort: 'shuffled', unlabeledOnly: true, includeTracked: true })
 
 /** One posting with its description and how your skills compare (GET /api/postings/{id}). */
 export interface PostingDetail {
@@ -167,6 +170,7 @@ export interface PostingDetail {
   score: number | null
   reasons: string[]
   applicationStatus: string | null
+  applicationId: number | null
   hidden: boolean
   skills: { matched: string[]; missing: string[] }
 }

@@ -99,7 +99,9 @@ describe('filters', () => {
 
   it('rating mode shuffles and hides rated postings but keeps other filters', () => {
     const f = ratingFilters({ ...defaultFilters, company: 'Acme' })
-    expect(f).toMatchObject({ sort: 'shuffled', unlabeledOnly: true, company: 'Acme' })
+    // Tracked postings are included, so the rated sample isn't missing the ones you applied to.
+    expect(f).toMatchObject({ sort: 'shuffled', unlabeledOnly: true, includeTracked: true, company: 'Acme' })
+    expect(postingsUrl(0, 50, f)).toContain('includeTracked=true')
   })
 })
 

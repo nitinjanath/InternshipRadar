@@ -88,7 +88,8 @@ export default function App() {
       <main>
         {tab === 'home' && <HomePage lastVisit={lastVisit} go={setTab} />}
         {tab === 'postings' && (
-          <PostingsPage key={listVersion} lastVisit={lastVisit} onEditProfile={() => setTab('profile')} />
+          <PostingsPage key={listVersion} lastVisit={lastVisit} onEditProfile={() => setTab('profile')}
+            onOpenApplications={() => setTab('applications')} />
         )}
         {tab === 'applications' && <ApplicationsPage onFindPostings={() => setTab('postings')} />}
         {tab === 'profile' && (

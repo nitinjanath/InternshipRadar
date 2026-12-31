@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchHealth, type SourceHealth } from '../health/health'
 import { isNewSince } from '../visits'
-import { trackPosting } from '../applications/applications'
+import { markApplied, removeApplication, statusLabel, trackPosting, type Status } from '../applications/applications'
 import AddPostingForm from './AddPostingForm'
 import {
   defaultFilters, fetchLabelSummary, filtersChanged, POSTED_WITHIN, ratingFilters, fetchPostings, nextLabel, pageCount, scoreClass, setLabel, sourceKind,
@@ -12,7 +12,18 @@ import FreshnessLine from './FreshnessLine'
 
 const PAGE_SIZE = 50
 
-export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: string | null; onEditProfile: () => void }) {
+/** The last thing that took a posting out of the list, so it can be undone. */
+type Undo =
+  | { kind: 'hidden'; posting: PostingSummary }
+  | { kind: 'moved'; posting: PostingSummary; applicationId: number; status: string }
+
+interface Props {
+  lastVisit: string | null
+  onEditProfile: () => void
+  onOpenApplications: () => void
+}
+
+export default function PostingsPage({ lastVisit, onEditProfile, onOpenApplications }: Props) {
   const [page, setPage] = useState(0)
   const [filters, setFilters] = useState<Filters>(defaultFilters)
   const [data, setData] = useState<PostingPage | null>(null)
@@ -23,7 +34,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
   const [reload, setReload] = useState(0)
   const [labels, setLabels] = useState<LabelSummary | null>(null)
   const [openId, setOpenId] = useState<number | null>(null) // posting shown in the details panel
-  const [undo, setUndo] = useState<PostingSummary | null>(null) // last posting hidden, for Undo
+  const [undo, setUndo] = useState<Undo | null>(null)
   const [rating, setRating] = useState(false) // rating mode: Good fit / Bad fit on a shuffled sample
 
   useEffect(() => {
@@ -45,13 +56,19 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
     }
   }, [page, filters, reload, rating])
 
-  async function track(postingId: number) {
+  // "I applied" or "Save": the posting moves to the Applications tab, so it leaves this list at once.
+  async function track(posting: PostingSummary, how: 'applied' | 'saved') {
     try {
-      const app = await trackPosting(postingId)
-      setData((d) => d && { ...d, items: d.items.map((p) => (p.id === postingId ? { ...p, applicationStatus: app.status } : p)) })
+      const app = how === 'applied' ? await markApplied(posting.id) : await trackPosting(posting.id)
+      movedOut(posting, app.id, app.status)
     } catch (e) {
       setError((e as Error).message)
     }
+  }
+
+  function movedOut(posting: PostingSummary, applicationId: number, status: string) {
+    removeFromList(posting.id)
+    setUndo({ kind: 'moved', posting, applicationId, status })
   }
 
   async function label(posting: PostingSummary, clicked: Label) {
@@ -70,15 +87,16 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
     try {
       await setHidden(posting.id, !filters.hiddenOnly)
       removeFromList(posting.id)
-      setUndo(filters.hiddenOnly ? null : posting)
+      setUndo(filters.hiddenOnly ? null : { kind: 'hidden', posting })
     } catch (e) {
       setError((e as Error).message)
     }
   }
 
-  async function undoHide() {
+  async function undoLast() {
     if (!undo) return
-    await setHidden(undo.id, false).catch((e: Error) => setError(e.message))
+    const undone = undo.kind === 'hidden' ? setHidden(undo.posting.id, false) : removeApplication(undo.applicationId)
+    await undone.catch((e: Error) => setError(e.message))
     setUndo(null)
     setReload((n) => n + 1)
   }
@@ -88,13 +106,12 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
   }
 
   function drawerChanged(change: DrawerChange) {
-    if (change.hidden !== undefined) {
-      setReload((n) => n + 1) // the panel hid or showed it: refresh the list behind
+    const posting = data?.items.find((p) => p.id === change.id)
+    if (change.applicationId !== undefined && change.applicationStatus && posting && !rating) {
+      movedOut(posting, change.applicationId, change.applicationStatus) // it now lives on the Applications tab
       return
     }
-    setData((d) => d && {
-      ...d, items: d.items.map((p) => (p.id === change.id ? { ...p, applicationStatus: change.applicationStatus ?? null } : p)),
-    })
+    setReload((n) => n + 1) // anything else: refresh the list behind the panel
   }
 
   const update = (change: Partial<Filters>) => {
@@ -136,7 +153,7 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
       <div className="page-head">
         <div>
           <h2>Your matches</h2>
-          <p className="muted">Best fits first. Postings your profile's hard filters rule out aren't shown.</p>
+          <p className="muted">Best fits first. Postings you applied to or saved move to the Applications tab.</p>
           <FreshnessLine />
         </div>
         {!adding && <button onClick={() => (setAdding(true), setNotice(null))}>+ Add a posting</button>}
@@ -145,8 +162,16 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
       {notice && <p className="notice">{notice}</p>}
       {undo && (
         <p className="notice undo">
-          Hidden “{undo.title}” at {undo.company}. You won't see it in your list.
-          <button className="link-button" onClick={undoHide}>Undo</button>
+          {undo.kind === 'hidden' ? (
+            <>Hidden “{undo.posting.title}” at {undo.posting.company}. You won't see it in your list.</>
+          ) : (
+            <>
+              Moved “{undo.posting.title}” at {undo.posting.company} to Applications as{' '}
+              <strong>{statusLabel(undo.status as Status)}</strong>
+              <button className="link-button" onClick={onOpenApplications}>See applications →</button>
+            </>
+          )}
+          <button className="link-button" onClick={undoLast}>Undo</button>
           <button className="link-button muted" onClick={() => setUndo(null)} aria-label="Dismiss">✕</button>
         </p>
       )}
@@ -266,14 +291,15 @@ export default function PostingsPage({ lastVisit, onEditProfile }: { lastVisit: 
               )}
             </div>
             <div className="posting-side">
-              {rating ? null : p.applicationStatus ? (
-                <span className={`status status-${p.applicationStatus}`}>{p.applicationStatus}</span>
-              ) : (
-                <button className="track" onClick={() => track(p.id)} title="Add to your Applications tab">+ Track</button>
+              {rating ? null : (
+                <button className="track applied-btn" onClick={() => track(p, 'applied')}
+                  title="Moves it to your Applications tab, applied today">✓ I applied</button>
               )}
               {!rating && (
                 <div className="row-buttons small">
                   <button className="link-button" onClick={() => setOpenId(p.id)}>Details</button>
+                  <button className="link-button" onClick={() => track(p, 'saved')}
+                    title="Keep it on your Applications tab to apply later">Save</button>
                   <button className="link-button muted" onClick={() => toggleHidden(p)}
                     title={filters.hiddenOnly ? 'Put it back in your list' : "Hide it; you won't see it again"}>
                     {filters.hiddenOnly ? 'Show again' : 'Not interested'}

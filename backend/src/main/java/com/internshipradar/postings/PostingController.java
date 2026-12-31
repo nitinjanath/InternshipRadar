@@ -33,6 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Each posting also carries the user's application status for it, if they track it.
  * unlabeledOnly hides postings the user has labeled good or bad fit (R16).
  * Postings the user marked "Not interested" are left out; hiddenOnly=true lists only those, to bring one back.
+ * Postings the user tracks in Applications (applied or saved) are left out too, since they live on that
+ * tab; includeTracked=true keeps them (rating mode, so the rated sample isn't missing the ones you liked).
  * sort=score (default, best first), sort=newest, or sort=shuffled: a fixed random order for labeling, so
  * the labeled sample isn't picked by one scorer's ranking (which would make the comparison unfair).
  */
@@ -72,6 +74,7 @@ public class PostingController {
                    OR COALESCE(p.posted_at, p.first_seen_at) > CAST(:postedAfter AS timestamptz))
               AND (NOT :unlabeledOnly OR l.label IS NULL)
               AND (h.posting_id IS NOT NULL) = :hiddenOnly
+              AND (a.id IS NULL OR :includeTracked)
             """;
 
     private final JdbcClient jdbc;
@@ -99,6 +102,7 @@ public class PostingController {
                      @RequestParam(defaultValue = "false") boolean unlabeledOnly,
                      @RequestParam(defaultValue = "false") boolean hiddenOnly,
                      @RequestParam(defaultValue = "0") @Min(0) @Max(365) int postedWithinDays,
+                     @RequestParam(defaultValue = "false") boolean includeTracked,
                      @RequestParam(defaultValue = "score") @Pattern(regexp = "score|newest|shuffled") String sort) {
         // ORDER BY can't be a query parameter, so it's picked from fixed strings, never built from input.
         String orderBy = switch (sort) {
@@ -114,7 +118,7 @@ public class PostingController {
                        a.status AS application_status, l.label
                 """ + FROM_AND_WHERE + " ORDER BY " + orderBy + " LIMIT :limit OFFSET :offset"),
                 user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly, hiddenOnly,
-                postedWithinDays)
+                postedWithinDays, includeTracked)
                 .param("limit", size)
                 .param("offset", (long) page * size)
                 .query((rs, n) -> new PostingSummary(
@@ -135,7 +139,7 @@ public class PostingController {
                 .list();
         long total = bind(jdbc.sql("SELECT count(*) " + FROM_AND_WHERE),
                 user, internshipsOnly, minScore, company, location, source, newSince, unlabeledOnly, hiddenOnly,
-                postedWithinDays)
+                postedWithinDays, includeTracked)
                 .query(Long.class)
                 .single();
         return new Page(items, page, size, total, profiles.find(user.id()).isPresent());
@@ -144,8 +148,9 @@ public class PostingController {
     private JdbcClient.StatementSpec bind(JdbcClient.StatementSpec spec, CurrentUser user, boolean internshipsOnly,
                                           int minScore, String company, String location, String source,
                                           Instant newSince, boolean unlabeledOnly, boolean hiddenOnly,
-                                          int postedWithinDays) {
+                                          int postedWithinDays, boolean includeTracked) {
         return spec
+                .param("includeTracked", includeTracked)
                 .param("postedAfter", postedWithinDays == 0 ? null
                         : Db.ts(clock.instant().minus(Duration.ofDays(postedWithinDays))))
                 .param("hiddenOnly", hiddenOnly)

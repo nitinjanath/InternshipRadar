@@ -35,6 +35,15 @@ export const listApplications = () => api<Application[]>('/api/applications')
 export const trackPosting = (postingId: number) =>
   api<Application>('/api/applications', { method: 'POST', body: JSON.stringify({ postingId }) })
 
+/** "I applied": track the posting as applied today, which moves it from your matches to Applications. */
+export const markApplied = (postingId: number, today: string = localToday()) =>
+  api<Application>('/api/applications', {
+    method: 'POST', body: JSON.stringify({ postingId, status: 'applied', appliedOn: today }),
+  })
+
+/** Stop tracking: the posting goes back into your matches (used for Undo). */
+export const removeApplication = (id: number) => api<void>(`/api/applications/${id}`, { method: 'DELETE' })
+
 export const updateApplication = (id: number, changes: ApplicationChanges) =>
   api<Application>(`/api/applications/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
 
@@ -52,6 +61,21 @@ export function localToday(now: Date = new Date()): string {
  */
 export function statusChange(app: Pick<Application, 'appliedOn'>, status: Status, today: string): ApplicationChanges {
   return status === 'applied' && !app.appliedOn ? { status, appliedOn: today } : { status }
+}
+
+/** Order on the Applications tab: offers and interviews first, then applied, saved, and finished ones last. */
+const STATUS_ORDER: Record<Status, number> = { offer: 0, interviewing: 1, applied: 2, saved: 3, rejected: 4, withdrawn: 5 }
+
+/**
+ * Sorts a copy: by status (see STATUS_ORDER), then follow-ups due soonest, then most recently applied or changed.
+ */
+export function sortApplications(apps: Application[]): Application[] {
+  const recent = (a: Application) => a.appliedOn ?? a.updatedAt.slice(0, 10)
+  return [...apps].sort((a, b) =>
+    STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
+    || (a.followUpOn ?? '9999').localeCompare(b.followUpOn ?? '9999')
+    || recent(b).localeCompare(recent(a))
+    || b.id - a.id)
 }
 
 /** A follow-up is due on or before today, for applications that are still open. */

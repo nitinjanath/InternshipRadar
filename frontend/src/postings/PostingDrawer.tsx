@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { trackPosting } from '../applications/applications'
+import { localToday, markApplied, statusLabel, trackPosting, updateApplication, type Status } from '../applications/applications'
 import ReferralBox from './ReferralBox'
 import {
   fetchPostingDetail, fetchReferral, scoreClass, setHidden, skillCoverage, timeAgo, type PostingDetail, type ReferralDraft,
@@ -9,6 +9,7 @@ import {
 export interface DrawerChange {
   id: number
   applicationStatus?: string
+  applicationId?: number
   hidden?: boolean
 }
 
@@ -23,10 +24,12 @@ export default function PostingDrawer({ postingId, onClose, onChange }: Props) {
   const [detail, setDetail] = useState<PostingDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [referral, setReferral] = useState<ReferralDraft | null>(null)
+  const [askApplied, setAskApplied] = useState(false) // shown after you open the company's application page
 
   useEffect(() => {
     setDetail(null)
     setReferral(null)
+    setAskApplied(false)
     fetchPostingDetail(postingId).then(setDetail).catch((e: Error) => setError(e.message))
   }, [postingId])
 
@@ -47,7 +50,19 @@ export default function PostingDrawer({ postingId, onClose, onChange }: Props) {
     }
   }
 
-  const track = () => run(async () => ({ applicationStatus: (await trackPosting(postingId)).status }))
+  const saveForLater = () => run(async () => {
+    const app = await trackPosting(postingId)
+    return { applicationStatus: app.status, applicationId: app.id }
+  })
+  // Already saved: change it to applied. Not tracked yet: start tracking it as applied.
+  const applied = () => run(async () => {
+    const today = localToday()
+    const app = detail!.applicationId
+      ? await updateApplication(detail!.applicationId, { status: 'applied', appliedOn: today })
+      : await markApplied(postingId, today)
+    setAskApplied(false)
+    return { applicationStatus: app.status, applicationId: app.id }
+  })
   const toggleHidden = () => run(async () => {
     await setHidden(postingId, !detail!.hidden)
     return { hidden: !detail!.hidden }
@@ -86,16 +101,33 @@ export default function PostingDrawer({ postingId, onClose, onChange }: Props) {
 
             <div className="drawer-actions">
               {detail.url && (
-                <a className="button primary" href={detail.url} target="_blank" rel="noreferrer">Apply on company site ↗</a>
+                <a className="button primary" href={detail.url} target="_blank" rel="noreferrer"
+                  onClick={() => !detail.applicationStatus || detail.applicationStatus === 'saved' ? setAskApplied(true) : null}>
+                  Apply on company site ↗
+                </a>
               )}
-              {detail.applicationStatus ? (
-                <span className={`status status-${detail.applicationStatus}`}>{detail.applicationStatus}</span>
-              ) : (
-                <button onClick={track}>+ Track</button>
+              {(!detail.applicationStatus || detail.applicationStatus === 'saved') && (
+                <button className="applied-btn" onClick={applied}>✓ I applied</button>
               )}
+              {!detail.applicationStatus && <button onClick={saveForLater}>Save for later</button>}
               <button onClick={toggleReferral}>{referral ? 'Hide referral message' : 'Ask for a referral'}</button>
               <button className="ghost" onClick={toggleHidden}>{detail.hidden ? 'Show in my list again' : 'Not interested'}</button>
             </div>
+            {detail.applicationStatus && (
+              <p className="drawer-tracked">
+                <span className={`status status-${detail.applicationStatus}`}>{statusLabel(detail.applicationStatus as Status)}</span>
+                {detail.applicationStatus === 'saved'
+                  ? 'Saved on your Applications tab. Press “I applied” once you have.'
+                  : 'On your Applications tab, where you can set a follow-up date and notes.'}
+              </p>
+            )}
+            {askApplied && (
+              <div className="ask-applied">
+                <span>Finished applying at <strong>{detail.company}</strong>? Mark it and it moves to your Applications tab.</span>
+                <button className="applied-btn" onClick={applied}>✓ Yes, I applied</button>
+                <button className="link-button muted" onClick={() => setAskApplied(false)}>Not yet</button>
+              </div>
+            )}
             {referral && <ReferralBox draft={referral} />}
 
             <section className="drawer-section">

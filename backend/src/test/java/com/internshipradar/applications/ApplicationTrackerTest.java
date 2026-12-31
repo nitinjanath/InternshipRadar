@@ -114,16 +114,29 @@ class ApplicationTrackerTest {
     }
 
     @Test
-    void thePostingListShowsMyApplicationStatus() {
+    void trackedPostingsLeaveTheMatchesListAndComeBackWhenUntracked() {
         api.saveProfile(me, Profile.empty());
         Application a = create(postingIds.get(2));
         patch(a.id(), Map.of("status", "applied"));
         matches.rescoreAll();
 
-        PostingController.Page page = api.get(me, "/api/postings?sort=newest&size=50", PostingController.Page.class).getBody();
-        assertThat(page.items()).filteredOn(p -> p.id() == postingIds.get(2))
+        // Gone from the matches list: it lives on the Applications tab now.
+        PostingController.Page page = api.get(me, "/api/postings?size=50", PostingController.Page.class).getBody();
+        assertThat(page.total()).isEqualTo(6);
+        assertThat(page.items()).noneMatch(p -> p.id() == postingIds.get(2));
+
+        // Rating mode asks for tracked postings too, with their status.
+        PostingController.Page all = api.get(me, "/api/postings?size=50&includeTracked=true",
+                PostingController.Page.class).getBody();
+        assertThat(all.items()).filteredOn(p -> p.id() == postingIds.get(2))
                 .singleElement().extracting(PostingController.PostingSummary::applicationStatus).isEqualTo("applied");
-        assertThat(page.items()).filteredOn(p -> p.applicationStatus() != null).hasSize(1);
+
+        // Untracking (Undo) puts it back; another user can't untrack mine.
+        TestApi.Session other = api.register("other@example.com");
+        assertThat(api.delete(other, "/api/applications/" + a.id()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(api.delete(me, "/api/applications/" + a.id()).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(list()).isEmpty();
+        assertThat(api.get(me, "/api/postings?size=50", PostingController.Page.class).getBody().total()).isEqualTo(7);
     }
 
     // ---- R13 ----

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applicationsCsv, csvCell, formatRate, isFollowUpDue, localToday, statusChange, statusLabel, type Application } from './applications'
+import { applicationsCsv, csvCell, formatRate, isFollowUpDue, localToday, sortApplications, statusChange, statusLabel, type Application } from './applications'
 
 describe('localToday', () => {
   it('uses the local calendar date', () => {
@@ -66,5 +66,22 @@ describe('CSV export', () => {
       'Acme,SWE Intern,"Austin, TX",Applied,2026-12-20,,no,https://acme.com/1,Met at career fair',
       '',
     ])
+  })
+})
+
+describe('sortApplications', () => {
+  const app = (id: number, status: string, appliedOn: string | null = null, followUpOn: string | null = null) =>
+    ({ id, status, appliedOn, followUpOn, updatedAt: '2026-12-01T00:00:00Z' }) as unknown as Application
+
+  it('puts offers and interviews first and finished ones last', () => {
+    const sorted = sortApplications([app(1, 'rejected'), app(2, 'saved'), app(3, 'applied'), app(4, 'offer'), app(5, 'interviewing')])
+    expect(sorted.map((a) => a.status)).toEqual(['offer', 'interviewing', 'applied', 'saved', 'rejected'])
+  })
+
+  it('within a status, follow-ups due first, then the most recently applied', () => {
+    const sorted = sortApplications([
+      app(1, 'applied', '2026-12-01'), app(2, 'applied', '2026-12-20'), app(3, 'applied', '2026-11-01', '2026-12-30'),
+    ])
+    expect(sorted.map((a) => a.id)).toEqual([3, 2, 1])
   })
 })

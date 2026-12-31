@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * The application tracker (R12):
  *   GET   /api/applications        my applications
  *   POST  /api/applications        start tracking a posting {postingId, status?, appliedOn?, followUpOn?, notes?}
+ *   DELETE /api/applications/{id}  stop tracking it
  *   PATCH /api/applications/{id}   change some fields; fields left out stay as they are, null clears a date
  * Someone else's application id answers 404, as if it didn't exist.
  */
@@ -100,6 +102,15 @@ public class ApplicationController {
         store.update(user.id(), id, status, appliedOn, followUpOn, notes,
                 ApplicationRules.respondedAt(status, current.respondedAt(), now), now);
         return store.find(user.id(), id).orElseThrow();
+    }
+
+    /** Stop tracking it: the posting goes back into the matches list (e.g. Undo after a mis-click). */
+    @DeleteMapping("/api/applications/{id}")
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
+        if (!store.delete(user.id(), id)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "No such application");
+        }
+        return ResponseEntity.noContent().build();
     }
 
     private static void requireValidStatus(String status) {

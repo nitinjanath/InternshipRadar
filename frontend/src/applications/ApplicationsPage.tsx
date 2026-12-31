@@ -7,6 +7,8 @@ import {
   listApplications,
   loadFunnel,
   localToday,
+  removeApplication,
+  sortApplications,
   statusChange,
   statusLabel,
   updateApplication,
@@ -20,6 +22,7 @@ export default function ApplicationsPage({ onFindPostings }: { onFindPostings: (
   const [apps, setApps] = useState<Application[] | null>(null)
   const [funnel, setFunnel] = useState<Funnel | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [show, setShow] = useState<Status | 'all'>('all') // which status the list is showing
   const today = localToday()
 
   const reload = useCallback(() => {
@@ -40,10 +43,23 @@ export default function ApplicationsPage({ onFindPostings }: { onFindPostings: (
     }
   }
 
+  // Stop tracking: the posting goes back into your matches.
+  async function remove(app: Application) {
+    if (!window.confirm(`Remove “${app.title}” at ${app.company} from Applications? It goes back to your matches.`)) return
+    try {
+      await removeApplication(app.id)
+      setApps((list) => list?.filter((a) => a.id !== app.id) ?? null)
+      setFunnel(await loadFunnel())
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
   if (error && !apps) return <p className="error-box">{error}</p>
   if (!apps || !funnel) return <p className="muted">Loading…</p>
 
   const due = apps.filter((a) => isFollowUpDue(a, today)).length
+  const shown = sortApplications(show === 'all' ? apps : apps.filter((a) => a.status === show))
   return (
     <>
       <div className="page-head">
@@ -51,7 +67,7 @@ export default function ApplicationsPage({ onFindPostings }: { onFindPostings: (
           <h2>Applications</h2>
           <p className="muted">
             {due > 0 ? `${due} follow-up${due === 1 ? ' is' : 's are'} due. ` : ''}
-            Changes save as you make them.
+            Everything you applied to or saved. Changes save as you make them.
           </p>
         </div>
         {apps.length > 0 && (
@@ -61,12 +77,17 @@ export default function ApplicationsPage({ onFindPostings }: { onFindPostings: (
           </button>
         )}
       </div>
-      <section className="funnel">
+      <section className="funnel" aria-label="Show applications by status">
+        <button className={`card stat${show === 'all' ? ' active' : ''}`} aria-pressed={show === 'all'} onClick={() => setShow('all')}>
+          <strong>{funnel.total}</strong>
+          <span>All</span>
+        </button>
         {STATUSES.map((s) => (
-          <div key={s} className="card stat">
+          <button key={s} className={`card stat${show === s ? ' active' : ''}`} aria-pressed={show === s}
+            onClick={() => setShow(show === s ? 'all' : s)} title={`Show only ${statusLabel(s).toLowerCase()}`}>
             <strong>{funnel.counts[s]}</strong>
             <span>{statusLabel(s)}</span>
-          </div>
+          </button>
         ))}
         <div className="card stat rate" title={`${funnel.responded} of ${funnel.submitted} sent applications got a response`}>
           <strong>{formatRate(funnel.responseRate)}</strong>
@@ -77,12 +98,18 @@ export default function ApplicationsPage({ onFindPostings }: { onFindPostings: (
       {apps.length === 0 ? (
         <div className="card empty">
           <h2>No applications yet</h2>
-          <p>Press <strong>Track</strong> on a posting to follow it here.</p>
+          <p>Press <strong>✓ I applied</strong> or <strong>Save</strong> on a posting and it moves here.</p>
           <button className="primary" onClick={onFindPostings}>Browse postings</button>
         </div>
       ) : (
         <ul className="applications">
-          {apps.map((a) => (
+          {shown.length === 0 && (
+            <li className="card empty">
+              <p>No applications are {statusLabel(show as Status).toLowerCase()}.</p>
+              <button className="link-button" onClick={() => setShow('all')}>Show all</button>
+            </li>
+          )}
+          {shown.map((a) => (
             <li key={a.id} className={`card app${isFollowUpDue(a, today) ? ' due' : ''}`}>
               <div className="app-head">
                 <div>
@@ -110,6 +137,10 @@ export default function ApplicationsPage({ onFindPostings }: { onFindPostings: (
                   <input type="date" value={a.followUpOn ?? ''} onChange={(e) => change(a, { followUpOn: e.target.value || null })} />
                 </label>
                 <Notes app={a} onSave={(notes) => change(a, { notes })} />
+              </div>
+              <div className="app-foot">
+                <button className="link-button muted" onClick={() => remove(a)}
+                  title="Stop tracking it; it goes back to your matches">Remove</button>
               </div>
             </li>
           ))}

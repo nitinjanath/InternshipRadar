@@ -140,6 +140,7 @@ public class AlertService {
                   AND p.first_seen_at >= :newSince
                   -- A newly added source lists jobs posted long ago; they are new to us, not to the world.
                   AND COALESCE(p.posted_at, p.first_seen_at) >= :newSince
+                  AND NOT EXISTS (SELECT 1 FROM applications ap WHERE ap.user_id = :user AND ap.posting_id = p.id)
                   AND NOT EXISTS (SELECT 1 FROM alerts a
                                   WHERE a.user_id = :user AND a.posting_id = p.id AND a.channel = :channel)
                 ORDER BY m.score DESC, p.first_seen_at DESC, p.id

@@ -35,7 +35,7 @@ public class PostingDetailController {
 
     public record Detail(long id, String title, String company, String location, String url, boolean internship,
                          boolean closed, Instant postedAt, Instant firstSeenAt, String description, Integer score,
-                         List<String> reasons, String applicationStatus, boolean hidden, SkillGap.Result skills) {
+                         List<String> reasons, String applicationStatus, Long applicationId, boolean hidden, SkillGap.Result skills) {
     }
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -59,7 +59,7 @@ public class PostingDetailController {
         return jdbc.sql("""
                 SELECT p.id, p.title, c.name AS company, p.location, p.url, p.is_internship, p.closed_at,
                        p.posted_at, p.first_seen_at, p.description_text, m.score, m.reasons::text AS reasons,
-                       a.status AS application_status, h.posting_id IS NOT NULL AS hidden
+                       a.status AS application_status, a.id AS application_id, h.posting_id IS NOT NULL AS hidden
                 FROM postings p
                 JOIN companies c ON c.id = p.company_id
                 LEFT JOIN matches m ON m.posting_id = p.id AND m.user_id = :user AND m.scorer_version = :version
@@ -75,7 +75,7 @@ public class PostingDetailController {
                             rs.getString("url"), rs.getBoolean("is_internship"), rs.getTimestamp("closed_at") != null,
                             Db.instant(rs, "posted_at"), Db.instant(rs, "first_seen_at"), description,
                             (Integer) rs.getObject("score"), reasons(rs.getString("reasons")),
-                            rs.getString("application_status"), rs.getBoolean("hidden"),
+                            rs.getString("application_status"), rs.getObject("application_id", Long.class), rs.getBoolean("hidden"),
                             SkillGap.compare(skills, title + "\n" + (description == null ? "" : description),
                                     rs.getString("company")));
                 })

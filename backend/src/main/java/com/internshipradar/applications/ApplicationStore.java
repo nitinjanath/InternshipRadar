@@ -92,6 +92,12 @@ public class ApplicationStore {
                 .update();
     }
 
+    /** Stop tracking an application. Returns false if the user has no such application. */
+    public boolean delete(long userId, long id) {
+        return jdbc.sql("DELETE FROM applications WHERE user_id = :user AND id = :id")
+                .param("user", userId).param("id", id).update() == 1;
+    }
+
     private static Application map(ResultSet rs) throws SQLException {
         return new Application(
                 rs.getLong("id"),

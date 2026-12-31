@@ -444,3 +444,21 @@ while the app is open; on the server (docs/deploy.md) it runs around the clock.
 embeddings can take a minute), so an account deleted in between made the inserts fail, and at start-up that
 stopped the app. Each user's row is now re-checked and locked (`FOR KEY SHARE`) before their scores are
 written, and a start-up re-score failure is logged instead of stopping the app.
+
+## "I applied" moves a posting to Applications
+
+**Postings you track leave the matches list.** Once you applied to (or saved) a posting it lives on the
+Applications tab, so the matches list only shows what still needs a decision. The list query skips postings with
+an application unless `includeTracked=true`, which rating mode sends so the labeled sample stays fair.
+Alerts skip tracked postings too.
+
+**"✓ I applied" is the main button on each posting; "Save" keeps one for later.** "I applied" creates the
+application with status applied and today's date in one step, instead of Track and then a status change.
+An Undo notice follows, backed by a new `DELETE /api/applications/{id}`, which also powers "Remove" on the
+Applications tab (the posting returns to your matches).
+
+**The panel asks "Finished applying?" after you open the company's page.** The app can't see what happens on
+another site, and it must never apply for you (a non-goal), so it asks you instead. Nothing is recorded until you answer.
+
+**The status counts on the Applications tab are also filters, and the list is ordered by progress.** Offers
+and interviews come first, then applied, saved, and finished ones, with due follow-ups first within each status.
